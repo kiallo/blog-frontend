@@ -1,11 +1,14 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { articles as rawArticles, tags } from './mock/articles'
+import GreetingCard from '@/components/GreetingCard.vue'
+import ArticleCard from '@/components/ArticleCard.vue' 
 
 // ===== 状态 =====
 const articles = ref(rawArticles)      // ⚠️ 必须包 ref，否则改它页面不会更新
 const keyword = ref('')                // 搜索关键词
 const activeTag = ref('')              // 当前标签（'' = 全部）
+const name = ref('kaillo')
 
 // ===== 计算属性 =====
 const filteredArticles = computed(() => {
@@ -37,6 +40,11 @@ function resetFilters() {
   keyword.value = ''
   activeTag.value = ''
 }
+
+function onRename(newName) {
+  console.log('子组件要求改名：', newName)
+  name.value = newName             // ★ 改数据的永远是「拥有这个数据」的组件
+}
 </script>
 
 <template>
@@ -44,6 +52,13 @@ function resetFilters() {
     <h1>📝 我的博客</h1>
 
     <input class="search" v-model="keyword" placeholder="🔍 搜索文章标题或摘要...">
+
+    <!-- ★ 像用 HTML 标签一样用组件 -->
+    <GreetingCard
+      :username="name"
+      :article-count="6"
+      @rename="onRename"
+    />
 
     <div class="tag-bar">
       <button class="tag-btn" :class="{ active: activeTag === '' }" @click="activeTag = ''">
@@ -63,37 +78,14 @@ function resetFilters() {
     <p class="count">共 {{ filteredArticles.length }} 篇</p>
 
     <div class="list" v-if="filteredArticles.length > 0">
-      <article class="card" v-for="a in filteredArticles" :key="a.slug">
-        <div class="card-head">
-          <img class="avatar" :src="a.author.image" :alt="a.author.username">
-          <span>{{ a.author.username }}</span>
-          <span class="date">{{ a.createdAt.slice(0, 10) }}</span>
-        </div>
-
-        <h2 class="title">{{ a.title }}</h2>
-        <p class="desc">{{ a.description }}</p>
-
-        <div class="card-foot">
-          <span class="tags">
-            <span
-              class="tag"
-              v-for="t in a.tagList"
-              :key="t"
-              :class="{ active: activeTag === t }"
-              @click="toggleTag(t)"
-            >
-              {{ t }}
-            </span>
-          </span>
-          <button
-            class="fav-btn"
-            :class="{ favorited: a.favorited }"
-            @click="toggleFavorite(a)"
-          >
-            ♥ {{ a.favoritesCount }}
-          </button>
-        </div>
-      </article>
+      <ArticleCard
+        v-for="a in filteredArticles"
+        :key="a.slug"
+        :article="a"
+        :active-tag="activeTag"
+        @toggle-favorite="toggleFavorite"
+        @toggle-tag="toggleTag"
+      />
     </div>
 
     <div class="empty" v-else>
@@ -119,26 +111,5 @@ function resetFilters() {
 .tag-btn.active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
 .count { font-size: 12px; color: #9ca3af; margin: 0 0 12px; }
 .list { display: flex; flex-direction: column; gap: 12px; }
-.card { background: #fff; border: 1px solid #e3e5e8; border-radius: 8px; padding: 16px; }
-.card-head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #6b7280; }
-.avatar { width: 24px; height: 24px; border-radius: 50%; }
-.date { margin-left: auto; }
-.title { margin: 10px 0 6px; font-size: 18px; }
-.desc { margin: 0 0 12px; font-size: 14px; color: #57606a; line-height: 1.6; }
-.card-foot { display: flex; align-items: center; justify-content: space-between; }
-.tags { display: flex; gap: 6px; }
-.tag {
-  font-size: 12px; padding: 2px 8px; border: 1px solid #d0d7de;
-  border-radius: 999px; color: #57606a; cursor: pointer;
-}
-.tag.active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
-.fav-btn {
-  font-size: 13px; background: none; border: 1px solid #d0d7de;
-  border-radius: 999px; padding: 4px 12px; color: #9ca3af; cursor: pointer;
-}
-.fav-btn:hover { border-color: #e0245e; color: #e0245e; }
-.fav-btn.favorited {
-  background: #e0245e; border-color: #e0245e; color: #fff; font-weight: 600;
-}
 .empty { text-align: center; padding: 48px 0; color: #9ca3af; font-size: 14px; }
 </style>
