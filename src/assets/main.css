@@ -1,0 +1,10 @@
+* {
+  box-sizing: border-box;      /* 让 padding/border 包含在宽度里，比默认的更好算 */
+}
+
+body {
+  margin: 0;
+  background: #f5f6f8;
+  font-family: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  color: #1f2328;
+}
