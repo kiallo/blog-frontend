@@ -18,6 +18,12 @@ const {
   resetFilters,
 } = useArticleFilter(rawArticles)
 
+const emit = defineEmits(['toggle-favorite', 'toggle-tag'])
+
+function handleFavorite() {
+  // ★ 只抛 slug —— 不把整个对象递出去，避免调用方"顺手改它"
+  emit('toggle-favorite', props.article.slug)
+}
 </script>
 
 <template>

@@ -16,7 +16,7 @@ const emit = defineEmits(['toggle-favorite', 'toggle-tag'])
 
 function handleFavorite() {
   // 把「哪篇文章」一起抛出去 —— 注意是 emit，不是直接改！
-  emit('toggle-favorite', props.article)
+  emit('toggle-favorite', props.article.slug)
 }
 
 function handleTag(tag) {
