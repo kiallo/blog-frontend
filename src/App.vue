@@ -1,8 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { articles as rawArticles, tags } from './mock/articles'
-import GreetingCard from '@/components/GreetingCard.vue'
-import ArticleCard from '@/components/ArticleCard.vue' 
+import { articles as rawArticles, tags } from '@/mock/articles'
+import ArticleList from '@/components/ArticleList.vue'      
 
 // ===== 状态 =====
 const articles = ref(rawArticles)      // ⚠️ 必须包 ref，否则改它页面不会更新
@@ -77,16 +76,13 @@ function onRename(newName) {
 
     <p class="count">共 {{ filteredArticles.length }} 篇</p>
 
-    <div class="list" v-if="filteredArticles.length > 0">
-      <ArticleCard
-        v-for="a in filteredArticles"
-        :key="a.slug"
-        :article="a"
-        :active-tag="activeTag"
-        @toggle-favorite="toggleFavorite"
-        @toggle-tag="toggleTag"
-      />
-    </div>
+    <ArticleList
+      v-if="filteredArticles.length > 0"
+      :articles="filteredArticles"
+      :active-tag="activeTag"
+      @toggle-favorite="toggleFavorite"
+      @toggle-tag="toggleTag"
+    />
 
     <div class="empty" v-else>
       <p>😶 没有找到匹配的文章</p>
@@ -110,6 +106,5 @@ function onRename(newName) {
 .tag-btn:hover { border-color: #3b82f6; color: #3b82f6; }
 .tag-btn.active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
 .count { font-size: 12px; color: #9ca3af; margin: 0 0 12px; }
-.list { display: flex; flex-direction: column; gap: 12px; }
 .empty { text-align: center; padding: 48px 0; color: #9ca3af; font-size: 14px; }
 </style>
