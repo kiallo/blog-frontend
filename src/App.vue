@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import { articles as rawArticles, tags } from '@/mock/articles'
 import ArticleList from '@/components/ArticleList.vue'      
+import SearchBar from '@/components/SearchBar.vue'
 
 // ===== 状态 =====
 const articles = ref(rawArticles)      // ⚠️ 必须包 ref，否则改它页面不会更新
@@ -50,7 +51,7 @@ function onRename(newName) {
   <div class="page">
     <h1>📝 我的博客</h1>
 
-    <input class="search" v-model="keyword" placeholder="🔍 搜索文章标题或摘要...">
+    <SearchBar v-model="keyword" />
 
     <!-- ★ 像用 HTML 标签一样用组件 -->
     <GreetingCard
