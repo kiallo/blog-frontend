@@ -3,6 +3,8 @@ import { ref, computed } from 'vue'
 import { articles as rawArticles, tags } from '@/mock/articles'
 import ArticleList from '@/components/ArticleList.vue'      
 import SearchBar from '@/components/SearchBar.vue'
+import TagFilter from '@/components/TagFilter.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 // ===== 状态 =====
 const articles = ref(rawArticles)      // ⚠️ 必须包 ref，否则改它页面不会更新
@@ -60,20 +62,7 @@ function onRename(newName) {
       @rename="onRename"
     />
 
-    <div class="tag-bar">
-      <button class="tag-btn" :class="{ active: activeTag === '' }" @click="activeTag = ''">
-        全部
-      </button>
-      <button
-        class="tag-btn"
-        v-for="t in tags"
-        :key="t"
-        :class="{ active: activeTag === t }"
-        @click="toggleTag(t)"
-      >
-        {{ t }}
-      </button>
-    </div>
+    <TagFilter v-model="activeTag" :tags="tags" />
 
     <p class="count">共 {{ filteredArticles.length }} 篇</p>
 
@@ -85,10 +74,12 @@ function onRename(newName) {
       @toggle-tag="toggleTag"
     />
 
-    <div class="empty" v-else>
-      <p>😶 没有找到匹配的文章</p>
-      <button class="tag-btn" @click="resetFilters">清空筛选条件</button>
-    </div>
+    <!-- 自定义文案 -->
+    <EmptyState @reset="resetFilters">
+      🔍 没有搜到「{{ keyword }}」相关的文章
+      <template #action>换个词试试</template>
+    </EmptyState>
+
   </div>
 </template>
 
@@ -99,13 +90,5 @@ function onRename(newName) {
   border: 1px solid #d0d7de; border-radius: 8px; outline: none;
 }
 .search:focus { border-color: #3b82f6; }
-.tag-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
-.tag-btn {
-  font-size: 13px; padding: 4px 12px; border: 1px solid #d0d7de;
-  border-radius: 999px; background: #fff; color: #57606a; cursor: pointer;
-}
-.tag-btn:hover { border-color: #3b82f6; color: #3b82f6; }
-.tag-btn.active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
 .count { font-size: 12px; color: #9ca3af; margin: 0 0 12px; }
-.empty { text-align: center; padding: 48px 0; color: #9ca3af; font-size: 14px; }
 </style>
