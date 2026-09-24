@@ -17,13 +17,6 @@ const {
   toggleFavorite,
   resetFilters,
 } = useArticleFilter(rawArticles)
-
-const emit = defineEmits(['toggle-favorite', 'toggle-tag'])
-
-function handleFavorite() {
-  // ★ 只抛 slug —— 不把整个对象递出去，避免调用方"顺手改它"
-  emit('toggle-favorite', props.article.slug)
-}
 </script>
 
 <template>
@@ -31,13 +24,6 @@ function handleFavorite() {
     <h1>📝 我的博客</h1>
 
     <SearchBar v-model="keyword" />
-
-    <!-- ★ 像用 HTML 标签一样用组件 -->
-    <GreetingCard
-      :username="name"
-      :article-count="6"
-      @rename="onRename"
-    />
 
     <TagFilter v-model="activeTag" :tags="tags" />
 
@@ -52,11 +38,7 @@ function handleFavorite() {
     />
 
     <!-- 自定义文案 -->
-    <EmptyState @reset="resetFilters">
-      🔍 没有搜到「{{ keyword }}」相关的文章
-      <template #action>换个词试试</template>
-    </EmptyState>
-
+    <EmptyState v-else @reset="resetFilters" />
   </div>
 </template>
 

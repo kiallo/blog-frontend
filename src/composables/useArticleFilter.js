@@ -33,18 +33,18 @@ export function useArticleFilter(sourceArticles) {
     activeTag.value = activeTag.value === tag ? '' : tag
   }
 
-function toggleFavorite(slug) {
-  // ★ 只接收 slug（唯一标识），自己去找那篇文章
-  const article = articles.value.find((a) => a.slug === slug)
-  if (!article) return
+  function toggleFavorite(slug) {
+    // ★ 只接收 slug（唯一标识），自己去找那篇文章
+    const article = articles.value.find((a) => a.slug === slug)
+    if (!article) return
 
-  article.favorited = !article.favorited
-  article.favoritesCount += article.favorited ? 1 : -1
+    article.favorited = !article.favorited
+    article.favoritesCount += article.favorited ? 1 : -1
 
-  // 第 17 课这里会变成：
-  // await api.post(`/articles/${slug}/favorite`)
-  // 然后重新拉取或更新本地状态
-}
+    // 第 17 课这里会变成：
+    // await api.post(`/articles/${slug}/favorite`)
+    // 然后重新拉取或更新本地状态
+  }
 
   function resetFilters() {
     keyword.value = ''
