@@ -1,4 +1,5 @@
 <script setup>
+import { RouterLink } from 'vue-router'
 // ★ 卡片需要的外部数据，全部通过 props 传进来
 const props = defineProps({
   article: {
@@ -32,7 +33,9 @@ function handleTag(tag) {
       <span class="date">{{ article.createdAt.slice(0, 10) }}</span>
     </div>
 
-    <h2 class="title">{{ article.title }}</h2>
+    <RouterLink class="title" :to="`/article/${article.slug}`">
+  {{ article.title }}
+</RouterLink>
     <p class="desc">{{ article.description }}</p>
 
     <div class="card-foot">
@@ -63,7 +66,14 @@ function handleTag(tag) {
 .card-head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #6b7280; }
 .avatar { width: 24px; height: 24px; border-radius: 50%; }
 .date { margin-left: auto; }
-.title { margin: 10px 0 6px; font-size: 18px; }
+.title {
+  display: block;              /* a 是行内元素，改成块级才能正确占一行 */
+  margin: 10px 0 6px;
+  font-size: 18px;
+  color: #1f2328;              /* 去掉默认的蓝色 */
+  text-decoration: none;       /* 去掉下划线 */
+}
+.title:hover { color: #3b82f6; }
 .desc { margin: 0 0 12px; font-size: 14px; color: #57606a; line-height: 1.6; }
 .card-foot { display: flex; align-items: center; justify-content: space-between; }
 .tags { display: flex; gap: 6px; }
