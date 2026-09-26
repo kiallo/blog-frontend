@@ -1,5 +1,8 @@
 <script setup>
 import { RouterLink, RouterView } from 'vue-router'
+import { useUserStore } from '@/stores/user'    
+
+const userStore = useUserStore() 
 </script>
 
 <template>
@@ -9,7 +12,18 @@ import { RouterLink, RouterView } from 'vue-router'
 
       <nav class="links">
         <RouterLink to="/editor">写文章</RouterLink>
-        <RouterLink to="/login">登录</RouterLink>
+
+        <!-- ★ 已登录：显示用户名 + 登出 -->
+        <template v-if="userStore.isLoggedIn">
+          <span class="who">
+            <img class="who-avatar" :src="userStore.currentUser.image" alt="">
+            {{ userStore.username }}
+          </span>
+          <button class="link-btn" @click="userStore.logout()">登出</button>
+        </template>
+
+        <!-- ★ 未登录：显示登录链接 -->
+        <RouterLink v-else to="/login">登录</RouterLink>
       </nav>
     </header>
 
@@ -47,6 +61,25 @@ import { RouterLink, RouterView } from 'vue-router'
   text-decoration: none;
 }
 .links a:hover { color: #3b82f6; }
+
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: #1f2328;
+}
+.who-avatar { width: 22px; height: 22px; border-radius: 50%; }
+
+.link-btn {
+  font-size: 14px;
+  color: #57606a;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+.link-btn:hover { color: #3b82f6; }
 
 /* ★ 当前所在页面的链接高亮（Vue Router 自动加的类名） */
 .links a.router-link-active { color: #3b82f6; font-weight: 600; }

@@ -1,11 +1,13 @@
 import './assets/main.css'
 
 import { createApp } from 'vue'
+import { createPinia } from 'pinia'
 import App from './App.vue'
-import router from './router' // ← 新增
+import router from './router' 
 
-const app = createApp(App) // ← 从 createApp(App) 直接 mount，改成先存起来
+const app = createApp(App)
 
-app.use(router) // ← 新增：安装路由插件
+app.use(createPinia()) 
+app.use(router) 
 
 app.mount('#app')
