@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useUserStore } from '@/stores/user'  
 
 // ① 引入页面组件
 import HomeView from '@/views/HomeView.vue'
@@ -53,6 +54,25 @@ const router = createRouter({
     // savedPosition 是「用户按后退时的历史滚动位置」，优先用它
     return savedPosition || { top: 0 }
   },
+})
+
+// ===== 全局前置守卫 =====
+// 每次导航「开始前」都会执行，返回 false 或一个路由对象就能拦截本次导航
+router.beforeEach((to, from) => {
+  // ⚠️ 必须在守卫函数「内部」调用 store，不能在文件顶层调用
+  //    因为文件顶层执行时 pinia 还没被 app.use() 装上
+  const userStore = useUserStore()
+
+  // to.meta 会自动合并所有匹配到的路由记录的 meta
+  if (to.meta.requiresAuth && !userStore.isLoggedIn) {
+    return {
+      name: 'login',
+      // ★ 把"你本来想去哪"记在 query 里，登录成功后跳回来
+      query: { redirect: to.fullPath },
+    }
+  }
+
+  // 返回 undefined / true = 放行
 })
 
 export default router
