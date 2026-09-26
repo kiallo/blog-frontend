@@ -1,21 +1,19 @@
 <script setup>
+import { storeToRefs } from 'pinia'    
 import SearchBar from '@/components/SearchBar.vue'
 import TagFilter from '@/components/TagFilter.vue'
 import ArticleList from '@/components/ArticleList.vue'
 import EmptyState from '@/components/EmptyState.vue'
 
-import { useArticleFilter } from '@/composables/useArticleFilter'
-import { articles as rawArticles } from '@/mock/articles'
+import { useArticleStore } from '@/stores/article'  
 
-const {
-  tags,
-  keyword,
-  activeTag,
-  filteredArticles,
-  toggleTag,
-  toggleFavorite,
-  resetFilters,
-} = useArticleFilter(rawArticles)
+const articleStore = useArticleStore()
+
+// ★★ 关键：state 和 getter 必须用 storeToRefs 解构，否则丢响应性（见下方说明）
+const { tags, keyword, activeTag, filteredArticles } = storeToRefs(articleStore)
+
+// action 是普通函数，可以直接解构
+const { toggleTag, toggleFavorite, resetFilters } = articleStore
 </script>
 
 <template>
@@ -39,6 +37,5 @@ const {
 </template>
 
 <style scoped>
-/* ⚠️ 注意：这里没有 .page 了 —— 宽度由 App.vue 的 <main> 统一管，见 2.6 节 */
 .count { font-size: 12px; color: #9ca3af; margin: 0 0 12px; }
 </style>
