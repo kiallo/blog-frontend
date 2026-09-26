@@ -1,8 +1,16 @@
 <script setup>
+import { onMounted } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
-import { useUserStore } from '@/stores/user'    
+import { useUserStore } from '@/stores/user'
 
-const userStore = useUserStore() 
+const userStore = useUserStore()
+
+// ★ 应用启动时，如果本地存了 Token，就去后端验一下还有没有效
+//   放在 App.vue（根组件）里是因为它只执行一次，
+//   放 HomeView 里的话每次回首页都会多一次请求
+onMounted(() => {
+  userStore.restoreSession()
+})
 </script>
 
 <template>

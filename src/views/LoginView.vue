@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 
@@ -7,62 +7,113 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
+// ★ 一个变量同时管「当前是登录还是注册」—— 两个表单长得像，没必要拆两个组件
+const mode = ref('login')                 // 'login' | 'register'
+const isRegister = computed(() => mode.value === 'register')
+
+const username = ref('')
 const email = ref('')
 const password = ref('')
+
+// 错误信息来自后端（比如"邮箱已被注册"、"密码至少 8 位"）
 const error = ref('')
 
-function handleSubmit() {
-  error.value = ''
+function switchMode() {
+  mode.value = isRegister.value ? 'login' : 'register'
+  error.value = ''                        // 切换时清掉旧错误，否则会看着莫名其妙
+}
 
-  // ★ 本地校验规则要和 FastAPI 后端一致！
-  //   后端 UserInCreate.password 是 min_length=8，登录用的是 email 不是 username
+// 本地先挡一道，规则和后端保持一致（后端 UserInCreate：username>=3, password>=8）
+// 好处：不用等一次网络往返就能提示
+function validateLocally() {
+  if (isRegister.value && username.value.trim().length < 3) {
+    return '用户名至少 3 个字符'
+  }
   if (!email.value.includes('@')) {
-    error.value = '请输入正确的邮箱'
-    return
+    return '请输入正确的邮箱'
   }
   if (password.value.length < 8) {
-    error.value = '密码至少 8 位'
+    return '密码至少 8 位'
+  }
+  return ''
+}
+
+async function handleSubmit() {
+  error.value = ''
+
+  const localError = validateLocally()
+  if (localError) {
+    error.value = localError
     return
   }
 
-  // 假登录（第 17 课换成真的发请求）
-  userStore.login(email.value, password.value)
+  try {
+    if (isRegister.value) {
+      await userStore.register({
+        username: username.value.trim(),
+        email: email.value.trim(),
+        password: password.value,
+      })
+    } else {
+      await userStore.login(email.value.trim(), password.value)
+    }
 
-  // ★ 如果是从受保护页面被踢过来的，登录后跳回去；否则回首页
-  const redirect = route.query.redirect || '/'
-  router.push(redirect)
+    // ★ 登录/注册成功后：从哪来回哪去
+    const redirect = route.query.redirect || '/'
+    router.push(redirect)
+  } catch (err) {
+    // err.message 已经是 http.js 从 {"errors":{"body":[...]}} 里提出来的中文了
+    error.value = err.message
+  }
 }
 </script>
 
 <template>
-  <div class="login">
-    <h1>登录</h1>
-    <p class="hint">⚠️ 现在是假登录：随便填一个邮箱 + 8 位以上密码就行</p>
+  <div class="auth">
+    <h1>{{ isRegister ? '注册' : '登录' }}</h1>
+    <p class="hint">
+      {{ isRegister ? '注册成功后会自动登录' : '用邮箱登录（后端就是这么定的）' }}
+    </p>
 
     <form @submit.prevent="handleSubmit">
+      <label class="field" v-if="isRegister">
+        <span>用户名</span>
+        <input v-model="username" placeholder="至少 3 个字符" autocomplete="username">
+      </label>
+
       <label class="field">
         <span>邮箱</span>
-        <input v-model="email" type="email" placeholder="you@example.com">
+        <input v-model="email" type="email" placeholder="you@example.com" autocomplete="email">
       </label>
 
       <label class="field">
         <span>密码</span>
-        <input v-model="password" type="password" placeholder="至少 8 位">
+        <input
+          v-model="password"
+          type="password"
+          placeholder="至少 8 位"
+          autocomplete="current-password"
+        >
       </label>
 
       <p class="error" v-if="error">{{ error }}</p>
 
-      <button class="submit" type="submit">登录</button>
+      <button class="submit" type="submit" :disabled="userStore.loading">
+        {{ userStore.loading ? '请稍候...' : (isRegister ? '注册并登录' : '登录') }}
+      </button>
     </form>
 
-    <p class="tip">
-      提示：第 17 课这里会真的调用 <code>POST /api/users/login</code>
+    <p class="switch">
+      {{ isRegister ? '已经有账号了？' : '还没有账号？' }}
+      <button class="link-btn" type="button" @click="switchMode">
+        {{ isRegister ? '去登录' : '去注册' }}
+      </button>
     </p>
   </div>
 </template>
 
 <style scoped>
-.login { max-width: 360px; }
+.auth { max-width: 360px; }
 h1 { font-size: 22px; margin: 8px 0 4px; }
 .hint { font-size: 12px; color: #9ca3af; margin: 0 0 20px; }
 
@@ -81,8 +132,13 @@ h1 { font-size: 22px; margin: 8px 0 4px; }
   color: #fff; background: #3b82f6; border: none;
   border-radius: 8px; cursor: pointer;
 }
-.submit:hover { background: #2563eb; }
+.submit:hover:not(:disabled) { background: #2563eb; }
+.submit:disabled { opacity: 0.6; cursor: not-allowed; }
 
-.tip { font-size: 12px; color: #9ca3af; margin-top: 16px; }
-.tip code { background: #f1f3f5; padding: 1px 5px; border-radius: 4px; }
+.switch { font-size: 13px; color: #57606a; margin-top: 16px; }
+.link-btn {
+  font-size: 13px; color: #3b82f6;
+  background: none; border: none; padding: 0; cursor: pointer;
+}
+.link-btn:hover { text-decoration: underline; }
 </style>
