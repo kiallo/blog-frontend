@@ -2,15 +2,16 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { articles } from '@/mock/articles'
+import { useArticleStore } from '@/stores/article'      
 
-// ★ 这个 slug 是路由配置里 props: true 传进来的
 const props = defineProps({
   slug: { type: String, required: true },
 })
 
-// 用 slug 在假数据里找那篇文章
-const article = computed(() => articles.find((a) => a.slug === props.slug))
+const articleStore = useArticleStore()
+
+// ★ 改成从 store 里找 —— 这样首页收藏/新发布的文章，详情页也能看到
+const article = computed(() => articleStore.findBySlug(props.slug))
 </script>
 
 <template>
@@ -30,7 +31,13 @@ const article = computed(() => articles.find((a) => a.slug === props.slug))
 
     <div class="foot">
       <span class="tag" v-for="t in article.tagList" :key="t">{{ t }}</span>
-      <span class="fav">♥ {{ article.favoritesCount }}</span>
+      <button
+        class="fav"
+        :class="{ favorited: article.favorited }"
+        @click="articleStore.toggleFavorite(article.slug)"
+      >
+        ♥ {{ article.favoritesCount }}
+      </button>
     </div>
 
     <RouterLink class="back" to="/">← 返回首页</RouterLink>
@@ -50,7 +57,6 @@ const article = computed(() => articles.find((a) => a.slug === props.slug))
 .title { margin: 12px 0 8px; font-size: 26px; line-height: 1.35; }
 .desc { margin: 0 0 20px; font-size: 15px; color: #57606a; }
 
-/* ★ 关键：保留模板字符串里的换行和空格 */
 .body {
   font-size: 15px;
   line-height: 1.8;
@@ -66,7 +72,20 @@ const article = computed(() => articles.find((a) => a.slug === props.slug))
   font-size: 12px; padding: 2px 8px; border: 1px solid #d0d7de;
   border-radius: 999px; color: #57606a;
 }
-.fav { margin-left: auto; font-size: 13px; color: #9ca3af; }
+.fav {
+  margin-left: auto;
+  font-size: 13px;
+  background: none;
+  border: 1px solid #d0d7de;
+  border-radius: 999px;
+  padding: 4px 12px;
+  color: #9ca3af;
+  cursor: pointer;
+}
+.fav:hover { border-color: #e0245e; color: #e0245e; }
+.fav.favorited {
+  background: #e0245e; border-color: #e0245e; color: #fff; font-weight: 600;
+}
 
 .back { font-size: 14px; color: #3b82f6; text-decoration: none; }
 .back:hover { text-decoration: underline; }
