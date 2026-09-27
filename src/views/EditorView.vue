@@ -11,6 +11,8 @@ const title = ref('')
 const description = ref('')
 const body = ref('')
 const tagInput = ref('')
+const error = ref('')
+const submitting = ref(false)
 
 // 把 "FastAPI, Redis" 这样的输入切成数组并去掉空项
 const tagList = computed(() =>
@@ -20,9 +22,7 @@ const tagList = computed(() =>
     .filter((t) => t !== ''),
 )
 
-const error = ref('')
-
-function handleSubmit() {
+async function handleSubmit() {
   error.value = ''
 
   if (title.value.trim() === '') {
@@ -34,16 +34,28 @@ function handleSubmit() {
     return
   }
 
-  // ★ 写进 store
-  const article = articleStore.addArticle({
-    title: title.value.trim(),
-    description: description.value.trim(),
-    body: body.value.trim(),
-    tagList: tagList.value,
-  })
+  submitting.value = true
+  try {
+    // ★ 走真接口。文章的 author 由后端从 Token 里取（不给前端伪造的机会）
+    const article = await articleStore.publish({
+      title: title.value.trim(),
+      description: description.value.trim(),
+      body: body.value.trim(),
+      tagList: tagList.value,
+    })
 
-  // ★ 发布成功，跳到这篇新文章的详情页
-  router.push(`/article/${article.slug}`)
+    // 发布成功 → 跳到这篇新文章的详情页
+    // 注意：slug 是后端生成的（python-slugify 会把中文转成拼音）
+    router.push(`/article/${article.slug}`)
+  } catch (err) {
+    // 会走到这里的典型情况：
+    //   - 401（没登录 / token 过期）→ 其实 http.js 已经跳登录页了，不会到这
+    //   - slug 已存在（后端返回 400 "文章已存在"）
+    //   - 网络问题
+    error.value = err.message
+  } finally {
+    submitting.value = false
+  }
 }
 </script>
 
@@ -77,7 +89,9 @@ function handleSubmit() {
 
       <p class="error" v-if="error">{{ error }}</p>
 
-      <button class="submit" type="submit">发布文章</button>
+      <button class="submit" type="submit" :disabled="submitting">
+        {{ submitting ? '发布中...' : '发布文章' }}
+      </button>
     </form>
   </div>
 </template>
@@ -107,4 +121,6 @@ h1 { font-size: 22px; margin: 8px 0 20px; }
   border-radius: 8px; cursor: pointer;
 }
 .submit:hover { background: #2563eb; }
+.submit:hover:not(:disabled) { background: #2563eb; }
+.submit:disabled { opacity: 0.6; cursor: not-allowed; }
 </style>

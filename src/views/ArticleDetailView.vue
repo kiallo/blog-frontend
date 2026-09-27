@@ -1,50 +1,84 @@
 <script setup>
-import { computed } from 'vue'
+import { watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import { storeToRefs } from 'pinia'
 
-import { useArticleStore } from '@/stores/article'      
+import { useArticleStore } from '@/stores/article'
 
 const props = defineProps({
   slug: { type: String, required: true },
 })
 
 const articleStore = useArticleStore()
+const { currentArticle, detailLoading, detailError } = storeToRefs(articleStore)
+const { toggleFavorite } = articleStore
 
-// ★ 改成从 store 里找 —— 这样首页收藏/新发布的文章，详情页也能看到
-const article = computed(() => articleStore.findBySlug(props.slug))
+// ★★ 用 watch + immediate 代替 onMounted，是为了处理「组件复用」问题
+//
+// 从 /article/a 点到 /article/b 时，路由参数变了但组件是同一个 ——
+// Vue 会复用它而不是重新创建，所以 onMounted 不会再执行。
+// 后果：点相关文章跳过去，页面还显示着上一篇的内容。
+//
+// watch + { immediate: true } 一次解决两个场景：
+//   - immediate: true → 首次进入时执行（相当于 onMounted）
+//   - 监听 props.slug → 参数变化时执行（onMounted 做不到）
+//
+// 面试考点：这就是第 16 课讲的「onBeforeRouteUpdate 存在的意义」。
+watch(
+  () => props.slug,
+  (slug) => {
+    if (slug) articleStore.loadArticle(slug)
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
-  <!-- 找到了：显示正文 -->
-  <article class="detail" v-if="article">
+  <!-- 加载中 -->
+  <div class="placeholder" v-if="detailLoading">
+    <p>加载中...</p>
+  </div>
+
+  <!-- 出错 -->
+  <div class="placeholder" v-else-if="detailError">
+    <p class="error">{{ detailError }}</p>
+    <RouterLink class="back" to="/">← 返回首页</RouterLink>
+  </div>
+
+  <!-- 加载成功 -->
+  <article class="detail" v-else-if="currentArticle">
     <div class="meta">
-      <img class="avatar" :src="article.author.image" :alt="article.author.username">
-      <span>{{ article.author.username }}</span>
-      <span class="date">{{ article.createdAt.slice(0, 10) }}</span>
+      <img
+        class="avatar"
+        :src="currentArticle.author.image || `https://i.pravatar.cc/100?u=${currentArticle.author.username}`"
+        :alt="currentArticle.author.username"
+      >
+      <span>{{ currentArticle.author.username }}</span>
+      <span class="date">{{ currentArticle.createdAt.slice(0, 10) }}</span>
     </div>
 
-    <h1 class="title">{{ article.title }}</h1>
-    <p class="desc">{{ article.description }}</p>
+    <h1 class="title">{{ currentArticle.title }}</h1>
+    <p class="desc">{{ currentArticle.description }}</p>
 
-    <!-- ★ white-space: pre-wrap 保留 body 里的换行（见下方样式） -->
-    <div class="body">{{ article.body }}</div>
+    <div class="body">{{ currentArticle.body }}</div>
 
     <div class="foot">
-      <span class="tag" v-for="t in article.tagList" :key="t">{{ t }}</span>
+      <span class="tag" v-for="t in currentArticle.tagList" :key="t">{{ t }}</span>
+
       <button
         class="fav"
-        :class="{ favorited: article.favorited }"
-        @click="articleStore.toggleFavorite(article.slug)"
+        :class="{ favorited: currentArticle.favorited }"
+        @click="toggleFavorite(currentArticle.slug)"
       >
-        ♥ {{ article.favoritesCount }}
+        ♥ {{ currentArticle.favoritesCount }}
       </button>
     </div>
 
     <RouterLink class="back" to="/">← 返回首页</RouterLink>
   </article>
 
-  <!-- 没找到：给出提示而不是白屏 -->
-  <div class="notfound" v-else>
+  <!-- 兜底：既没在加载、也没出错，但也没有文章（理论上不会发生） -->
+  <div class="placeholder" v-else>
     <p>😕 找不到 slug 为「{{ slug }}」的文章</p>
     <RouterLink class="back" to="/">← 返回首页</RouterLink>
   </div>
@@ -57,6 +91,7 @@ const article = computed(() => articleStore.findBySlug(props.slug))
 .title { margin: 12px 0 8px; font-size: 26px; line-height: 1.35; }
 .desc { margin: 0 0 20px; font-size: 15px; color: #57606a; }
 
+/* 保留正文里的换行 */
 .body {
   font-size: 15px;
   line-height: 1.8;
@@ -87,7 +122,8 @@ const article = computed(() => articleStore.findBySlug(props.slug))
   background: #e0245e; border-color: #e0245e; color: #fff; font-weight: 600;
 }
 
+.placeholder { padding: 48px 0; color: #6b7280; }
+.placeholder .error { color: #e0245e; }
 .back { font-size: 14px; color: #3b82f6; text-decoration: none; }
 .back:hover { text-decoration: underline; }
-.notfound { padding: 48px 0; color: #6b7280; }
 </style>

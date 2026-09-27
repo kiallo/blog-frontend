@@ -28,7 +28,11 @@ function handleTag(tag) {
 <template>
   <article class="card">
     <div class="card-head">
-      <img class="avatar" :src="article.author.image" :alt="article.author.username">
+      <img
+        class="avatar"
+        :src="article.author.image || `https://i.pravatar.cc/100?u=${article.author.username}`"
+        :alt="article.author.username"
+      >
       <span>{{ article.author.username }}</span>
       <span class="date">{{ article.createdAt.slice(0, 10) }}</span>
     </div>
