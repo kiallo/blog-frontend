@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { storeToRefs } from 'pinia'
 
 import { useArticleStore } from '@/stores/article'
+import CommentSection from '@/components/CommentSection.vue'
 
 const props = defineProps({
   slug: { type: String, required: true },
@@ -73,7 +74,7 @@ watch(
         ♥ {{ currentArticle.favoritesCount }}
       </button>
     </div>
-
+    <CommentSection :slug="currentArticle.slug" />
     <RouterLink class="back" to="/">← 返回首页</RouterLink>
   </article>
 
