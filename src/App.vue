@@ -21,12 +21,16 @@ onMounted(() => {
       <nav class="links">
         <RouterLink to="/editor">写文章</RouterLink>
 
-        <!-- ★ 已登录：显示用户名 + 登出 -->
+        <!-- ★ 已登录：头像 + 用户名（点进去是自己的主页）+ 登出 -->
         <template v-if="userStore.isLoggedIn">
-          <span class="who">
-            <img class="who-avatar" :src="userStore.currentUser.image" alt="">
+          <RouterLink class="who" :to="`/profile/${userStore.username}`">
+            <img
+              class="who-avatar"
+              :src="userStore.currentUser.image || `https://i.pravatar.cc/100?u=${userStore.username}`"
+              alt=""
+            >
             {{ userStore.username }}
-          </span>
+          </RouterLink>
           <button class="link-btn" @click="userStore.logout()">登出</button>
         </template>
 
@@ -76,8 +80,9 @@ onMounted(() => {
   gap: 6px;
   font-size: 14px;
   color: #1f2328;
+  text-decoration: none;
 }
-.who-avatar { width: 22px; height: 22px; border-radius: 50%; }
+.who:hover { color: #3b82f6; }
 
 .link-btn {
   font-size: 14px;

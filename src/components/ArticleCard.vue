@@ -28,12 +28,16 @@ function handleTag(tag) {
 <template>
   <article class="card">
     <div class="card-head">
-      <img
-        class="avatar"
-        :src="article.author.image || `https://i.pravatar.cc/100?u=${article.author.username}`"
-        :alt="article.author.username"
-      >
-      <span>{{ article.author.username }}</span>
+      <!-- ★ 作者区整体变成链接，点头像或用户名都能进主页 -->
+      <RouterLink class="author" :to="`/profile/${article.author.username}`">
+        <!-- ★ image 可能是 null（新用户没头像）→ prawatar 兜底 -->
+        <img
+          class="avatar"
+          :src="article.author.image || `https://i.pravatar.cc/100?u=${article.author.username}`"
+          :alt="article.author.username"
+        >
+        <span>{{ article.author.username }}</span>
+      </RouterLink>
       <span class="date">{{ article.createdAt.slice(0, 10) }}</span>
     </div>
 
@@ -68,6 +72,14 @@ function handleTag(tag) {
 <style scoped>
 .card { background: #fff; border: 1px solid #e3e5e8; border-radius: 8px; padding: 16px; }
 .card-head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #6b7280; }
+.author {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #6b7280;
+  text-decoration: none;
+}
+.author:hover { color: #3b82f6; }
 .avatar { width: 24px; height: 24px; border-radius: 50%; }
 .date { margin-left: auto; }
 .title {

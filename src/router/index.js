@@ -11,6 +11,13 @@ const routes = [
     component: () => import('@/views/ArticleDetailView.vue'),
     props: true,
   },
+  {
+    path: '/profile/:username',
+    name: 'profile',
+    component: () => import('@/views/ProfileView.vue'),
+    // ★ props: true 把 username 当成 prop 传进去
+    props: true,
+  },
   { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue') },
   {
     // ★ :slug? 后面的问号表示「可选参数」
