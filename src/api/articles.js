@@ -24,6 +24,21 @@ export async function fetchArticles({ tag, author, favorited, limit = 20, offset
 }
 
 /**
+ * 关注流 —— 你关注的人发布的文章
+ * 后端：GET /api/articles/feed?limit=&offset=
+ * ⚠️⚠️ 这个接口【必须登录】，未登录会 401
+ * ⚠️ 不支持 tag / author / favorited 参数
+ *    （后端 get_articles_for_user_feed 只接受 limit/offset）
+ */
+export async function fetchFeed({ limit = 20, offset = 0 } = {}) {
+  const data = await http.get('/articles/feed', { params: { limit, offset } })
+  return {
+    articles: data.articles,
+    articlesCount: data.articlesCount,
+  }
+}
+
+/**
  * 单篇文章
  * 后端：GET /api/articles/{slug}
  */

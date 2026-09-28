@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import SearchBar from '@/components/SearchBar.vue'
@@ -8,27 +8,50 @@ import ArticleList from '@/components/ArticleList.vue'
 import EmptyState from '@/components/EmptyState.vue'
 
 import { useArticleStore } from '@/stores/article'
+import { useUserStore } from '@/stores/user'
 
 const articleStore = useArticleStore()
 
-// state / getter 必须用 storeToRefs（第 16 课 4.8 节），否则丢响应性
 const {
   tags,
   keyword,
   activeTag,
+  feedOnly,
   visibleArticles,
   hasMore,
   listLoading,
   listError,
 } = storeToRefs(articleStore)
 
-// action 是普通函数，直接解构
-const { toggleFavorite, toggleTag, resetFilters, loadArticles, loadTags, loadMoreArticles } = articleStore
+const {
+  toggleFavorite,
+  toggleTag,
+  resetFilters,
+  loadArticles,
+  loadTags,
+  loadMoreArticles,
+} = articleStore
 
-// ★ 进入页面时拉数据。
-//   因为路由是懒加载、没有 keep-alive，每次回到首页 HomeView 都会重新挂载，
-//   所以这里会重新请求 —— 刚发布的文章能立刻出现在列表里。
+// ★ 当前是不是在"关注"tab
+const isFeed = computed({
+  get: () => feedOnly.value,
+  set: (on) => {
+    feedOnly.value = on
+    // feed 不支持标签筛选，进 feed 时清掉标签
+    if (on) activeTag.value = ''
+    loadArticles()
+  },
+})
+
+// ★ 需要 userStore 来判断"能不能显示关注 tab"
+const userStore = useUserStore()
+
 onMounted(() => {
+  // ⚠️ 如果本地残留着 feedOnly = true 但已经登出了，
+  //    这里要纠正过来 —— 否则 /api/articles/feed 会 401 把用户弹到登录页
+  if (feedOnly.value && !userStore.isLoggedIn) {
+    feedOnly.value = false
+  }
   loadArticles()
   loadTags()
 })
@@ -36,9 +59,29 @@ onMounted(() => {
 
 <template>
   <div class="home">
+    <!-- ★ 只有登录了才显示"关注"tab —— 因为 feed 接口需要登录 -->
+    <nav class="tabs" v-if="userStore.isLoggedIn">
+      <button
+        class="tab"
+        :class="{ active: !isFeed }"
+        @click="isFeed = false"
+      >
+        全部
+      </button>
+      <button
+        class="tab"
+        :class="{ active: isFeed }"
+        @click="isFeed = true"
+      >
+        关注
+      </button>
+    </nav>
+
     <SearchBar v-model="keyword" />
 
-    <TagFilter v-model="activeTag" :tags="tags" />
+    <!-- ★ feed 接口不支持按标签筛，所以在"关注"tab 下隐藏标签栏
+         （留着它但点不动会更让人困惑） -->
+    <TagFilter v-if="!isFeed" v-model="activeTag" :tags="tags" />
 
     <!-- 状态行：加载中 / 出错 / 计数 -->
     <p class="status" v-if="listLoading">加载中...</p>
@@ -85,4 +128,23 @@ onMounted(() => {
   cursor: pointer;
 }
 .more:hover { background: #f1f5ff; border-color: #3b82f6; }
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin: 8px 0 12px;
+  border-bottom: 1px solid #eef0f2;
+}
+.tab {
+  font-size: 14px;
+  padding: 8px 14px;
+  color: #6b7280;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  margin-bottom: -1px;
+}
+.tab:hover { color: #3b82f6; }
+.tab.active { color: #3b82f6; font-weight: 600; border-bottom-color: #3b82f6; }
 </style>
