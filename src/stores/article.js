@@ -2,26 +2,27 @@ import { ref, computed, watch } from 'vue'
 import { defineStore } from 'pinia'
 
 import {
-  fetchArticles,
-  fetchArticle,
   createArticle as apiCreateArticle,
+  fetchArticle,
   favoriteArticle,
   unfavoriteArticle,
   deleteArticle,
 } from '@/api/articles'
 import { fetchTags } from '@/api/tags'
+import { useArticleList } from '@/composables/useArticleList' 
 
 // 每页拉多少条。后端默认也是 20（DEFAULT_ARTICLES_LIMIT）
 const PAGE_SIZE = 20
 
+
 export const useArticleStore = defineStore('article', () => {
-  // ===== 列表相关 =====
-  const list = ref([]) // 已经加载到浏览器的文章
-  const lastPageSize = ref(0) // ★ 上一次请求返回了几条 —— 用来判断"还有没有更多"
+  // ===== 列表（分页/加载逻辑全部来自组合式函数）=====
+  const articleList = useArticleList()
+
+  // ===== 首页特有的查询条件 =====
   const activeTag = ref('') // 标签筛选（走服务端）
-  const keyword = ref('') // 关键词（走前端）
-  const listLoading = ref(false)
-  const listError = ref('')
+  const keyword = ref('') // 关键词（走前端，因为接口不支持搜索）
+  const feedOnly = ref(false)
 
   // ===== 标签 =====
   const tags = ref([])
@@ -33,28 +34,11 @@ export const useArticleStore = defineStore('article', () => {
 
   // ===== getters =====
 
-  /**
-   * 还有更多吗？
-   *
-   * ⚠️ 这里没法用 articlesCount 判断，因为——
-   *   后端返回的 articlesCount 是 len(articles)，也就是「本页几条」，
-   *   不是「总共有几条」。
-   *   见 app/api/routes/articles/articles_resource.py:
-   *       articlesCount=len(articles)
-   *   如果后端按 RealWorld 规范返回总数，这里应该写成
-   *       list.value.length < totalCount
-   *
-   *   现在只能退化成一个经验判断：如果这一页正好装满，就假设还有下一页。
-   *   代价：总数正好是 20 的倍数时，会多显示一次"加载更多"，
-   *        点下去返回 0 条然后按钮消失。
-   */
-  const hasMore = computed(() => lastPageSize.value === PAGE_SIZE)
-
   /** 前端筛关键词（在已加载的 list 上筛） */
   const visibleArticles = computed(() => {
     const kw = keyword.value.trim().toLowerCase()
-    if (kw === '') return list.value
-    return list.value.filter(
+    if (kw === '') return articleList.list.value
+    return articleList.list.value.filter(
       (a) => a.title.toLowerCase().includes(kw) || a.description.toLowerCase().includes(kw),
     )
   })
@@ -66,28 +50,18 @@ export const useArticleStore = defineStore('article', () => {
    * @param {boolean} append true = 追加到现有列表后面（加载更多）
    *                        false = 从头开始（切标签、首次进入、重置）
    */
-  async function loadArticles({ append = false } = {}) {
-    listLoading.value = true
-    listError.value = ''
-    try {
-      const offset = append ? list.value.length : 0
-
-      const { articles } = await fetchArticles({
-        tag: activeTag.value || undefined, // 空字符串转成 undefined，axios 就不会带这个参数
-        limit: PAGE_SIZE,
-        offset,
-      })
-
-      list.value = append ? [...list.value, ...articles] : articles
-      lastPageSize.value = articles.length
-    } catch (err) {
-      listError.value = err.message
-      if (!append) {
-        list.value = [] // 首次加载失败，清空列表，显示错误
-      }
-    } finally {
-      listLoading.value = false
+  /** 从头加载列表（首次进入 / 换标签 / 重置） */
+  async function loadArticles() {
+    // feed 模式：只看关注的人（⚠️ 接口只接受 limit/offset，不支持 tag）
+    if (feedOnly.value) {
+      return articleList.load({ feed: true })
     }
+    return articleList.load({ feed: false, tag: activeTag.value || undefined })
+  }
+
+  /** 加载更多（第 17 课那个 loadArticles({append:true}) 拆出来的） */
+  async function loadMoreArticles() {
+    return articleList.loadMore()
   }
 
   /** 拉标签列表 */
@@ -102,8 +76,11 @@ export const useArticleStore = defineStore('article', () => {
 
   /** 点标签（卡片上的小标签也用这个） */
   function toggleTag(tag) {
-    // 只改 activeTag，下面的 watch 会自动去拉数据
+    // feed 模式不支持按标签筛，先退出 feed 模式
+    if (feedOnly.value) feedOnly.value = false
+
     activeTag.value = activeTag.value === tag ? '' : tag
+    // ★ 不用手动调 loadArticles() —— 下面的 watch 会处理
   }
 
   /** 清空筛选条件 */
@@ -123,7 +100,7 @@ export const useArticleStore = defineStore('article', () => {
    */
   async function toggleFavorite(slug) {
     // 先找到本地那一份，看它当前是不是已收藏
-    const inList = list.value.find((a) => a.slug === slug)
+    const inList = articleList.list.value.find((a) => a.slug === slug)
     const inDetail = currentArticle.value?.slug === slug ? currentArticle.value : null
     const target = inDetail ?? inList
 
@@ -195,20 +172,22 @@ export const useArticleStore = defineStore('article', () => {
 
   return {
     // 列表
-    list,
+    list: articleList.list, // ★ 直接透传组合式函数的 ref
     tags,
     keyword,
     activeTag,
+    feedOnly,
     visibleArticles,
-    hasMore,
-    listLoading,
-    listError,
+    hasMore: articleList.hasMore, // ★ 同上
+    listLoading: articleList.loading,
+    listError: articleList.error,
     // 详情
     currentArticle,
     detailLoading,
     detailError,
     // 方法
     loadArticles,
+    loadMoreArticles,
     loadTags,
     toggleTag,
     toggleFavorite,

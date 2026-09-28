@@ -23,7 +23,7 @@ const {
 } = storeToRefs(articleStore)
 
 // action 是普通函数，直接解构
-const { toggleFavorite, toggleTag, resetFilters, loadArticles, loadTags } = articleStore
+const { toggleFavorite, toggleTag, resetFilters, loadArticles, loadTags, loadMoreArticles } = articleStore
 
 // ★ 进入页面时拉数据。
 //   因为路由是懒加载、没有 keep-alive，每次回到首页 HomeView 都会重新挂载，
@@ -61,7 +61,7 @@ onMounted(() => {
     <button
       v-if="hasMore && !listLoading"
       class="more"
-      @click="loadArticles({ append: true })"
+      @click="loadMoreArticles()"
     >
       加载更多
     </button>
