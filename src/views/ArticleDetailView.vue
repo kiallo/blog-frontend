@@ -1,18 +1,48 @@
 <script setup>
-import { watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { ref, computed, watch } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 
-import { useArticleStore } from '@/stores/article'
 import CommentSection from '@/components/CommentSection.vue'
-
+import { useArticleStore } from '@/stores/article'
+import { useUserStore } from '@/stores/user'                
 const props = defineProps({
   slug: { type: String, required: true },
 })
 
+const router = useRouter()                                 
 const articleStore = useArticleStore()
+const userStore = useUserStore()                           
 const { currentArticle, detailLoading, detailError } = storeToRefs(articleStore)
-const { toggleFavorite } = articleStore
+const { toggleFavorite, removeArticle } = articleStore       // ← 加 removeArticle
+
+// ★ 是不是我写的文章（决定显不显示编辑/删除按钮）
+const isAuthor = computed(
+  () =>
+    userStore.isLoggedIn &&
+    currentArticle.value !== null &&
+    currentArticle.value.author.username === userStore.username,
+)
+
+// 删除相关的状态
+const deleting = ref(false)
+const actionError = ref('')
+
+async function handleDelete() {
+  if (!confirm(`确定删除《${currentArticle.value.title}》吗？这个操作不可撤销。`)) return
+
+  deleting.value = true
+  actionError.value = ''
+  try {
+    await removeArticle(currentArticle.value.slug)
+    router.push('/')          // 删完回首页
+  } catch (err) {
+    actionError.value = err.message
+  } finally {
+    deleting.value = false
+  }
+}
+
 
 // ★★ 用 watch + immediate 代替 onMounted，是为了处理「组件复用」问题
 //
@@ -75,6 +105,15 @@ watch(
       </button>
     </div>
     <CommentSection :slug="currentArticle.slug" />
+    <!-- ★ 只有作者能看见操作按钮 -->
+    <div class="actions" v-if="isAuthor">
+      <RouterLink class="btn" :to="`/editor/${currentArticle.slug}`">编辑</RouterLink>
+      <button class="btn danger" :disabled="deleting" @click="handleDelete">
+        {{ deleting ? '删除中...' : '删除' }}
+      </button>
+      <p class="action-error" v-if="actionError">{{ actionError }}</p>
+    </div>
+
     <RouterLink class="back" to="/">← 返回首页</RouterLink>
   </article>
 
@@ -127,4 +166,27 @@ watch(
 .placeholder .error { color: #e0245e; }
 .back { font-size: 14px; color: #3b82f6; text-decoration: none; }
 .back:hover { text-decoration: underline; }
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.btn {
+  font-size: 13px;
+  padding: 5px 14px;
+  color: #57606a;
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn:hover { border-color: #3b82f6; color: #3b82f6; }
+.btn.danger:hover { border-color: #e0245e; color: #e0245e; }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.action-error { font-size: 13px; color: #e0245e; margin: 0; }
 </style>

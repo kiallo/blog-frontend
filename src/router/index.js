@@ -13,9 +13,15 @@ const routes = [
   },
   { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue') },
   {
-    path: '/editor',
+    // ★ :slug? 后面的问号表示「可选参数」
+    //    /editor        → slug 是 undefined → 新建模式
+    //    /editor/abc    → slug 是 'abc'     → 编辑模式
+    path: '/editor/:slug?',
     name: 'editor',
     component: () => import('@/views/EditorView.vue'),
+    // ★ props: true 把 slug 当成 prop 传进组件（第 16 课 3.3 节）
+    //   这样 EditorView 不需要 import useRoute 也能拿到它
+    props: true,
     meta: { requiresAuth: true },
   },
   {

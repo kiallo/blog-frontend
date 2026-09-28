@@ -7,6 +7,7 @@ import {
   createArticle as apiCreateArticle,
   favoriteArticle,
   unfavoriteArticle,
+  deleteArticle,
 } from '@/api/articles'
 import { fetchTags } from '@/api/tags'
 
@@ -168,6 +169,23 @@ export const useArticleStore = defineStore('article', () => {
     return article
   }
 
+  /**
+   * 删除文章
+   * 失败时抛出去，由页面显示（和 publish 一样的模式）
+   */
+  async function removeArticle(slug) {
+    await deleteArticle(slug)
+
+    // 本地也把它从列表里去掉，这样返回首页时不会"闪一下旧数据"
+    // （虽然 HomeView 会重新请求，但本地同步更干净）
+    articleList.list.value = articleList.list.value.filter((a) => a.slug !== slug)
+
+    // 如果删的正是当前打开的那篇，清掉详情状态
+    if (currentArticle.value?.slug === slug) {
+      currentArticle.value = null
+    }
+  }
+
   // ★★ 关键：标签变化 → 重新从服务端拉列表
   //    这样 TagFilter.vue 里的 activeTag = activeTag === t ? '' : t
   //    就自动触发了重新查询，组件完全不用知道"数据从哪来"
@@ -197,5 +215,6 @@ export const useArticleStore = defineStore('article', () => {
     resetFilters,
     loadArticle,
     publish,
+    removeArticle,
   }
 })
