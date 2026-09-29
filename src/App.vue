@@ -80,7 +80,7 @@ onMounted(() => {
   gap: 6px;
   font-size: 14px;
   color: #1f2328;
-  text-decoration: none;
+  text-decoration: none; 
 }
 .who:hover { color: #3b82f6; }
 
