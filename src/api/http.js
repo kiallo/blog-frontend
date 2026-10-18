@@ -4,7 +4,7 @@ import { getToken, clearSession } from '@/api/session'
 
 // ===== ① 创建实例 =====
 const http = axios.create({
-  // ★ baseURL 只写 /api —— 前面没有 http://127.0.0.1:8000
+  // ★ baseURL 只写 /api —— 前面没有 http://127.0.0.1:18000
   //   因为第二部分配的 Vite 代理会把它转发到后端。
   //   这样部署时换成 Nginx 转发，这一行也不用改。
   baseURL: '/api',
@@ -87,7 +87,7 @@ function extractMessage(error) {
   // 压根没收到响应 = 网络层就失败了
   // ⚠️ 这个提示在你忘记启动 uvicorn / Docker 没起时会频繁看到
   if (!error.response) {
-    return '连不上服务器，请确认后端已在 8000 端口运行'
+    return '连不上服务器，请确认后端已在 18000 端口运行'
   }
 
   return `请求失败（HTTP ${error.response.status}）`

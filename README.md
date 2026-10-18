@@ -15,7 +15,7 @@ Vue 3 + Vite + Pinia + Vue Router 实现的博客前端，对接 FastAPI 后端
 
 ## 快速开始
 
-前置：后端已在 `127.0.0.1:8000` 运行，Redis 和 PostgreSQL 已启动。
+前置：后端已在 `127.0.0.1:18000` 运行，Redis 和 PostgreSQL 已启动。
 
 第一步 `npm install`，第二步 `npm run dev`。
 
@@ -61,7 +61,7 @@ src/
 
 | 项目 | 值 |
 |------|-----|
-| 开发代理 | Vite 把 `/api` 转发到 `http://127.0.0.1:8000` |
+| 开发代理 | Vite 把 `/api` 转发到 `http://127.0.0.1:18000` |
 | 认证头 | `Authorization: Token <jwt>` |
 | 认证失败 | **401** → 拦截器清会话并跳登录页 |
 | 权限不足 | **403** → 页面提示，不登出 |
