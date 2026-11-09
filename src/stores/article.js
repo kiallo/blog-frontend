@@ -4,9 +4,11 @@ import { defineStore } from 'pinia'
 import {
   createArticle as apiCreateArticle,
   fetchArticle,
+  fetchArticleSummary,
   favoriteArticle,
   unfavoriteArticle,
   deleteArticle,
+  generateArticleSummary as apiGenerateArticleSummary,
 } from '@/api/articles'
 import { fetchTags } from '@/api/tags'
 import { useArticleList } from '@/composables/useArticleList' 
@@ -31,6 +33,17 @@ export const useArticleStore = defineStore('article', () => {
   const currentArticle = ref(null)
   const detailLoading = ref(false)
   const detailError = ref('')
+
+  // ===== AI 摘要（只在详情页用，且只有作者能触发）=====
+  // ★ 为什么放 store 而不是放在组件里：
+  //   ① 详情页组件会被复用（/article/a → /article/b 不会重新创建组件），
+  //      组件内的 ref 不会自动清空，摘要会「串」到下一篇；放进 store 后由
+  //      loadArticle() 统一清，一处就管住了
+  //   ② 和 detailError 一样，错误归数据层管，页面只负责显示
+  const summary = ref(null)      // { summary, keywords, difficulty } | null
+  const summaryMeta = ref(null)  // { model, cached } —— 用来显示来源与是否命中缓存
+  const summaryLoading = ref(false)
+  const summaryError = ref('')
 
   // ===== getters =====
 
@@ -124,12 +137,72 @@ export const useArticleStore = defineStore('article', () => {
     detailLoading.value = true
     detailError.value = ''
     currentArticle.value = null // ★ 先清空，否则会短暂显示上一篇的内容
+    // ★ 摘要也要一起清：否则点「相关文章」跳过去时，会先闪一下上一篇的摘要
+    summary.value = null
+    summaryMeta.value = null
+    summaryError.value = ''
     try {
       currentArticle.value = await fetchArticle(slug)
+      // ★ 正文先渲染，摘要随后补上（不 await）：
+      //   摘要拿不到是常态（404 表示还没生成过），不能拖慢正文显示
+      loadSummary(slug)
     } catch (err) {
       detailError.value = err.message
     } finally {
       detailLoading.value = false
+    }
+  }
+
+  /**
+   * 读取文章已有的摘要（**所有人**都能调，包括未登录访客）
+   *
+   * 和 generateSummary 的分工：
+   *   loadSummary   → 只读，公开，任何人
+   *   generateSummary → 会调模型花钱，仅作者
+   *
+   * 三条约定：
+   *   ① 404 = 还没生成过，是正常状态，不写进 summaryError
+   *   ② 其他失败也静默：摘要只是增强信息，读失败不该在访客面前弹错误
+   *   ③ 带 slug 守卫：快速切文章时，晚到的旧响应要丢掉，
+   *      否则会把上一篇的摘要盖到当前这篇上（组件复用的经典坑）
+   */
+  async function loadSummary(slug) {
+    try {
+      const data = await fetchArticleSummary(slug)
+      if (currentArticle.value?.slug !== slug) return
+      summary.value = data.summary
+      summaryMeta.value = { model: data.model, cached: data.cached }
+    } catch {
+      if (currentArticle.value?.slug !== slug) return
+      summary.value = null
+      summaryMeta.value = null
+    }
+  }
+
+  /**
+   * 生成 AI 摘要
+   * 后端：POST /api/articles/{slug}/summary（仅作者）
+   *
+   * ★ 失败不抛出去，直接落到 summaryError：
+   *   这个功能是「锦上添花」，失败不该把整页打成错误页。
+   *   四种失败由 http.js 的 extractMessage 统一转成中文：
+   *     403 只有作者可以生成摘要 / 409 正在生成中，请稍后重试
+   *     503 摘要生成失败，请稍后重试 / 504 摘要生成超时，请稍后重试
+   *   —— 这里不再二次翻译，避免和后端措辞对不上
+   */
+  async function generateSummary(slug) {
+    summaryLoading.value = true
+    summaryError.value = ''
+    try {
+      const data = await apiGenerateArticleSummary(slug)
+      // ★ 同样的守卫：生成到一半用户切走了，结果不能再往新页面里写
+      if (currentArticle.value?.slug !== slug) return
+      summary.value = data.summary
+      summaryMeta.value = { model: data.model, cached: data.cached }
+    } catch (err) {
+      summaryError.value = err.message
+    } finally {
+      summaryLoading.value = false
     }
   }
 
@@ -185,6 +258,11 @@ export const useArticleStore = defineStore('article', () => {
     currentArticle,
     detailLoading,
     detailError,
+    // AI 摘要
+    summary,
+    summaryMeta,
+    summaryLoading,
+    summaryError,
     // 方法
     loadArticles,
     loadMoreArticles,
@@ -193,6 +271,8 @@ export const useArticleStore = defineStore('article', () => {
     toggleFavorite,
     resetFilters,
     loadArticle,
+    loadSummary,
+    generateSummary,
     publish,
     removeArticle,
   }

@@ -104,3 +104,39 @@ export async function unfavoriteArticle(slug) {
   const data = await http.delete(`/articles/${encodeURIComponent(slug)}/favorite`)
   return data.article
 }
+
+/**
+ * 读取文章已有的 AI 摘要
+ * 后端：GET /api/articles/{slug}/summary
+ *
+ * ★ 这是**公开接口**，不登录也能调 —— "看摘要"没有身份门槛，
+ *   有门槛的是"生成摘要"（POST，仅作者，要花钱）。
+ *
+ * ⚠️ 404 = 这篇文章还没生成过摘要，属于正常状态，不是错误。
+ *    调用方要按 err.status === 404 分流（见 stores/article.js 的 loadSummary）
+ */
+export async function fetchArticleSummary(slug) {
+  return http.get(`/articles/${encodeURIComponent(slug)}/summary`)
+}
+
+/**
+ * 生成 AI 摘要
+ * 后端：POST /api/articles/{slug}/summary
+ *
+ * ⚠️ 三个和别的接口不一样的地方：
+ *    ① 必须登录，而且**只有作者本人**能调 —— 非作者 403，未登录 401
+ *    ② 没有请求体，但 axios.post 第二个参数必须占位传 null，否则会被当成 body
+ *    ③ 这是全项目唯一一个「慢接口」：后端首次调用 P95 约 3.5s、总 deadline 20s，
+ *       而 http 实例的默认 timeout 只有 10s。不放宽的话，前端自己会在第 10 秒掐断，
+ *       用户永远看不到后端返回的 504，只会看到「请求超时」。
+ *
+ * 返回：{ summary: { summary, keywords, difficulty }, model, cached }
+ *    cached=true 表示命中了后端 Redis 缓存（后端 p50 15ms）
+ */
+export async function generateArticleSummary(slug) {
+  return http.post(
+    `/articles/${encodeURIComponent(slug)}/summary`,
+    null,
+    { timeout: 25000 }, // 比后端 20s 的总 deadline 多留 5s 给网络和服务端排队
+  )
+}

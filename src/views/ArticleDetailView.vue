@@ -13,8 +13,9 @@ const props = defineProps({
 const router = useRouter()                                 
 const articleStore = useArticleStore()
 const userStore = useUserStore()                           
-const { currentArticle, detailLoading, detailError } = storeToRefs(articleStore)
-const { toggleFavorite, removeArticle } = articleStore       // ← 加 removeArticle
+const { currentArticle, detailLoading, detailError, summary, summaryMeta, summaryLoading, summaryError } =
+  storeToRefs(articleStore)
+const { toggleFavorite, removeArticle, generateSummary } = articleStore
 
 // ★ 是不是我写的文章（决定显不显示编辑/删除按钮）
 const isAuthor = computed(
@@ -41,6 +42,26 @@ async function handleDelete() {
   } finally {
     deleting.value = false
   }
+}
+
+
+// ===== AI 摘要 =====
+// 后端返回的是英文枚举，展示层翻译成中文；表里没有的值直接原样显示
+const difficultyLabel = {
+  beginner: '入门',
+  intermediate: '进阶',
+  advanced: '困难',
+}
+
+// 按钮文案跟着三态走：生成中 / 已有摘要（重新生成）/ 还没有
+const summaryButtonText = computed(() => {
+  if (summaryLoading.value) return '生成中…'
+  return summary.value ? '重新生成' : '生成 AI 摘要'
+})
+
+async function handleSummary() {
+  if (!currentArticle.value) return
+  await generateSummary(currentArticle.value.slug)
 }
 
 
@@ -91,6 +112,35 @@ watch(
     <h1 class="title">{{ currentArticle.title }}</h1>
     <p class="desc">{{ currentArticle.description }}</p>
 
+    <!-- ★ 可见性 vs 生成权限，是两件事：
+         · 看到摘要：所有访客（含未登录）—— 数据来自公开的 GET 接口
+         · 生成摘要：只有作者 —— 会调模型、会花钱，后端 403 兜底
+         所以这里：有摘要就渲染面板（谁都能看）；没摘要时只有作者看到入口 -->
+    <section class="summary" v-if="summary || summaryLoading || isAuthor">
+      <div class="summary-head">
+        <span class="summary-title">AI 摘要</span>
+        <span class="badge" v-if="summary">{{ difficultyLabel[summary.difficulty] || summary.difficulty }}</span>
+        <span class="src" v-if="summaryMeta">
+          {{ summaryMeta.cached ? '已生成' : '刚刚生成' }} · {{ summaryMeta.model }}
+        </span>
+        <!-- ★ 生成入口只在作者视角出现，非作者不给这个按钮 -->
+        <button class="btn summary-btn" v-if="isAuthor" :disabled="summaryLoading" @click="handleSummary">
+          {{ summaryButtonText }}
+        </button>
+      </div>
+
+      <!-- 三态：生成中 / 出错 / 有内容 -->
+      <p class="summary-hint" v-if="summaryLoading">正在生成摘要，首次大约 3～5 秒（命中缓存则是毫秒级）…</p>
+      <p class="summary-error" v-else-if="summaryError">{{ summaryError }}</p>
+      <template v-else-if="summary">
+        <p class="summary-text">{{ summary.summary }}</p>
+        <div class="summary-kws">
+          <span class="kw" v-for="k in summary.keywords" :key="k">{{ k }}</span>
+        </div>
+      </template>
+      <p class="summary-hint" v-else-if="isAuthor">还没有摘要。点右侧按钮生成，结果会存进 Redis 缓存 1 小时。</p>
+    </section>
+
     <div class="body">{{ currentArticle.body }}</div>
 
     <div class="foot">
@@ -130,6 +180,31 @@ watch(
 .date { margin-left: auto; }
 .title { margin: 12px 0 8px; font-size: 26px; line-height: 1.35; }
 .desc { margin: 0 0 20px; font-size: 15px; color: #57606a; }
+
+/* ===== AI 摘要面板 ===== */
+.summary {
+  margin: 0 0 22px;
+  padding: 12px 14px;
+  background: #f7f9fc;
+  border: 1px solid #e3e9f2;
+  border-radius: 10px;
+}
+.summary-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.summary-title { font-size: 13px; font-weight: 700; color: #1f3a5f; }
+.badge {
+  font-size: 12px; padding: 1px 8px; border-radius: 999px;
+  background: #e8eef5; color: #2c4a6e; border: 1px solid #cfdcec;
+}
+.src { font-size: 12px; color: #8a94a6; }
+.summary-btn { margin-left: auto; }
+.summary-text { margin: 10px 0 8px; font-size: 14px; line-height: 1.75; color: #263241; }
+.summary-kws { display: flex; flex-wrap: wrap; gap: 6px; }
+.kw {
+  font-size: 12px; padding: 2px 9px; border-radius: 999px;
+  background: #fff; border: 1px solid #d0d7de; color: #57606a;
+}
+.summary-hint { margin: 10px 0 0; font-size: 12.5px; color: #8a94a6; }
+.summary-error { margin: 10px 0 0; font-size: 12.5px; color: #e0245e; }
 
 /* 保留正文里的换行 */
 .body {
