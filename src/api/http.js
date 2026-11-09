@@ -61,7 +61,13 @@ http.interceptors.response.use(
 
     // ★ 把 axios 那个复杂的 error 对象，换成一个 message 是「人话」的普通 Error
     //   这样页面里只需要写 err.message
-    return Promise.reject(new Error(extractMessage(error)))
+    //
+    // ★ 顺带把 status 挂上去：有些接口要按状态码分流 ——
+    //   比如「读取摘要」把 404 当成「这篇文章还没生成过摘要」这个正常状态，
+    //   而不是当成失败。只加属性、不改 message，对现有调用方零影响。
+    const normalized = new Error(extractMessage(error))
+    normalized.status = status
+    return Promise.reject(normalized)
   },
 )
 
