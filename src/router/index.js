@@ -20,6 +20,13 @@ const routes = [
   },
   { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue') },
   {
+    // ★ 问答框：不需要登录（后端 /api/rag/* 也是公开接口），
+    //   所以没有 meta.requiresAuth
+    path: '/ask',
+    name: 'ask',
+    component: () => import('@/views/AskView.vue'),
+  },
+  {
     // ★ :slug? 后面的问号表示「可选参数」
     //    /editor        → slug 是 undefined → 新建模式
     //    /editor/abc    → slug 是 'abc'     → 编辑模式

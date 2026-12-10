@@ -19,6 +19,7 @@ onMounted(() => {
       <RouterLink to="/" class="brand">📝 我的博客</RouterLink>
 
       <nav class="links">
+        <RouterLink to="/ask">问知识库</RouterLink>
         <RouterLink to="/editor">写文章</RouterLink>
 
         <!-- ★ 已登录：头像 + 用户名（点进去是自己的主页）+ 登出 -->
@@ -55,6 +56,10 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* ★ 允许换行：窄屏（手机）上"问知识库 / 写文章 / 登录"三个链接 +
+     品牌名一行放不下，不换行会挤出横向滚动条 */
+  flex-wrap: wrap;
+  gap: 8px;
   max-width: 760px;
   margin: 0 auto;
   padding: 16px 16px 12px;
@@ -66,11 +71,19 @@ onMounted(() => {
   text-decoration: none;
 }
 .brand.router-link-exact-active { color: #3b82f6; }
-.links { display: flex; gap: 16px; }
+.links {
+  display: flex;
+  gap: 16px;
+  /* ★ 链接自身不许被折断（"问知识库"不能变成两行），挤就整体换行 */
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+}
 .links a {
   font-size: 14px;
   color: #57606a;
   text-decoration: none;
+  white-space: nowrap;
 }
 .links a:hover { color: #3b82f6; }
 
@@ -102,5 +115,13 @@ onMounted(() => {
   max-width: 760px;
   margin: 0 auto;
   padding: 0 16px 48px;
+}
+
+/* ★ 手机：品牌名小一号，链接间距收紧，靠换行而不是挤压来容纳 */
+@media (max-width: 480px) {
+  .nav { padding: 12px 12px 8px; gap: 6px; }
+  .brand { font-size: 17px; }
+  .links { gap: 12px; }
+  .main { padding: 0 12px 40px; }
 }
 </style>
