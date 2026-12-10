@@ -12,6 +12,14 @@ const routes = [
     props: true,
   },
   {
+    // ★ 系列课表：/c/rag、/c/fullstack
+    //   :slug 是系列名，不是文章 slug —— 和 /article/:slug 是两个资源
+    path: '/c/:slug',
+    name: 'collection',
+    component: () => import('@/views/CourseView.vue'),
+    props: true,
+  },
+  {
     path: '/profile/:username',
     name: 'profile',
     component: () => import('@/views/ProfileView.vue'),

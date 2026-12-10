@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import SearchBar from '@/components/SearchBar.vue'
@@ -7,10 +7,12 @@ import TagFilter from '@/components/TagFilter.vue'
 import ArticleList from '@/components/ArticleList.vue'
 import EmptyState from '@/components/EmptyState.vue'
 
+import { fetchCollections } from '@/api/collections'
 import { useArticleStore } from '@/stores/article'
 import { useUserStore } from '@/stores/user'
 
 const articleStore = useArticleStore()
+const series = ref([])
 
 const {
   tags,
@@ -46,7 +48,7 @@ const isFeed = computed({
 // ★ 需要 userStore 来判断"能不能显示关注 tab"
 const userStore = useUserStore()
 
-onMounted(() => {
+onMounted(async () => {
   // ⚠️ 如果本地残留着 feedOnly = true 但已经登出了，
   //    这里要纠正过来 —— 否则 /api/articles/feed 会 401 把用户弹到登录页
   if (feedOnly.value && !userStore.isLoggedIn) {
@@ -54,12 +56,31 @@ onMounted(() => {
   }
   loadArticles()
   loadTags()
+
+  // ★ 系列卡：失败就当作没有，不影响下面的文章列表
+  try {
+    series.value = await fetchCollections()
+  } catch {
+    series.value = []
+  }
 })
 </script>
 
 <template>
   <div class="home">
     <!-- ★ 只有登录了才显示"关注"tab —— 因为 feed 接口需要登录 -->
+    <!-- ★ 四张系列卡：课表的入口，排在文章列表上面 -->
+    <section class="series" v-if="series.length">
+      <RouterLink
+        v-for="s in series"
+        :key="s.slug"
+        :to="`/c/${s.slug}`"
+        class="series-card"
+      >
+        <span class="series-title">{{ s.title }}</span>
+        <span class="series-meta">{{ s.lessonCount }} 篇</span>
+      </RouterLink>
+    </section>
     <nav class="tabs" v-if="userStore.isLoggedIn">
       <button
         class="tab"
@@ -147,4 +168,24 @@ onMounted(() => {
 }
 .tab:hover { color: #3b82f6; }
 .tab.active { color: #3b82f6; font-weight: 600; border-bottom-color: #3b82f6; }
+
+.series {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 4px 0 16px;
+}
+.series-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 10px;
+  text-decoration: none;
+}
+.series-card:hover { border-color: #3b82f6; background: #f8faff; }
+.series-title { font-size: 14px; font-weight: 600; color: #1f2328; }
+.series-meta { font-size: 12px; color: #9ca3af; }
 </style>
