@@ -70,7 +70,7 @@ src/
 
 ## 生产构建
 
-构建用 `npm run build`（产出 dist/），本地预览用 `npm run preview`。
+构建用 `npm run build`（产出 dist/），本地预览用 `npm run preview`，启动用 `npm run dev`。
 
 ⚠️ 部署时注意：history 模式的 SPA + `/api` 转发
 都需要在 Nginx 里配置（try_files 兜底 + proxy_pass）。
