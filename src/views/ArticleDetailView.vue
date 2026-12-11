@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 
 import CommentSection from '@/components/CommentSection.vue'
+import ArticleToc from '@/components/ArticleToc.vue'
 import { decorateHeadings, renderMarkdown } from '@/utils/markdown'
 import { useArticleStore } from '@/stores/article'
 import { useUserStore } from '@/stores/user'                
