@@ -1,4 +1,5 @@
 <script setup>
+import { lessonLabel } from '@/utils/lesson'
 import { onMounted, ref } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 
@@ -11,12 +12,6 @@ const lessons = ref([])
 const loading = ref(false)
 const error = ref('')
 
-/** 课号 + 子课号 → 「第 31 课」/「第 25-2 课」/「复盘」 */
-function lessonLabel(item) {
-  if (item.lessonNo === null || item.lessonNo === undefined) return '复盘'
-  if (item.lessonSub) return `第 ${item.lessonNo}-${item.lessonSub} 课`
-  return `第 ${item.lessonNo} 课`
-}
 
 async function load(slug) {
   loading.value = true
