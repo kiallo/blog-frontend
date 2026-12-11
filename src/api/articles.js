@@ -140,3 +140,11 @@ export async function generateArticleSummary(slug) {
     { timeout: 25000 }, // 比后端 20s 的总 deadline 多留 5s 给网络和服务端排队
   )
 }
+
+/**
+ * 当前文章在系列里的位置 + 前后各一篇
+ * 后端：GET /api/articles/{slug}/neighbors
+ */
+export async function fetchNeighbors(slug) {
+  return http.get(`/articles/${encodeURIComponent(slug)}/neighbors`)
+}

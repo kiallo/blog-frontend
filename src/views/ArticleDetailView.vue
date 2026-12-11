@@ -1,11 +1,14 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 
+import ArticleToc from '@/components/ArticleToc.vue'
 import CommentSection from '@/components/CommentSection.vue'
+import { fetchNeighbors } from '@/api/articles'
+import { decorateHeadings, renderMarkdown } from '@/utils/markdown'
 import { useArticleStore } from '@/stores/article'
-import { useUserStore } from '@/stores/user'                
+import { useUserStore } from '@/stores/user'
 const props = defineProps({
   slug: { type: String, required: true },
 })
@@ -83,6 +86,38 @@ watch(
   },
   { immediate: true },
 )
+
+// ===== 正文渲染（改动 ③）=====
+const bodyEl = ref(null)
+const toc = ref([])
+
+const renderedBody = computed(() =>
+  currentArticle.value ? renderMarkdown(currentArticle.value.body) : '',
+)
+
+// 正文进 DOM 之后才抓得到标题 → 必须 nextTick
+watch(currentArticle, async (article) => {
+  await nextTick()
+  toc.value = article ? decorateHeadings(bodyEl.value).filter((h) => h.level === 2) : []
+})
+
+// ===== 系列位置（改动 ⑧）=====
+const neighbors = ref(null)
+
+watch(
+  () => props.slug,
+  async (slug) => {
+    neighbors.value = null
+    if (!slug) return
+    try {
+      neighbors.value = await fetchNeighbors(slug)
+    } catch {
+      // 邻居拉不到不影响正文，只是不显示上下课
+      neighbors.value = null
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -99,6 +134,19 @@ watch(
 
   <!-- 加载成功 -->
   <article class="detail" v-else-if="currentArticle">
+    <aside class="toc-aside" v-if="toc.length">
+      <ArticleToc :items="toc" />
+    </aside>
+
+    <div class="content">
+    <RouterLink
+      class="crumb"
+      v-if="neighbors && neighbors.collection"
+      :to="`/c/${neighbors.collection.slug}`"
+    >
+      ← {{ neighbors.collection.title }}
+    </RouterLink>
+
     <div class="meta">
       <img
         class="avatar"
@@ -141,7 +189,7 @@ watch(
       <p class="summary-hint" v-else-if="isAuthor">还没有摘要。点右侧按钮生成，结果会存进 Redis 缓存 1 小时。</p>
     </section>
 
-    <div class="body">{{ currentArticle.body }}</div>
+    <div class="body" ref="bodyEl" v-html="renderedBody"></div>
 
     <div class="foot">
       <span class="tag" v-for="t in currentArticle.tagList" :key="t">{{ t }}</span>
@@ -154,6 +202,26 @@ watch(
         ♥ {{ currentArticle.favoritesCount }}
       </button>
     </div>
+
+    <nav class="pager" v-if="neighbors && (neighbors.prev || neighbors.next)">
+      <RouterLink
+        v-if="neighbors.prev"
+        class="pager-item"
+        :to="`/article/${neighbors.prev.slug}`"
+      >
+        <span class="pager-label">← 上一课</span>
+        <span class="pager-title">{{ neighbors.prev.title }}</span>
+      </RouterLink>
+      <RouterLink
+        v-if="neighbors.next"
+        class="pager-item next"
+        :to="`/article/${neighbors.next.slug}`"
+      >
+        <span class="pager-label">下一课 →</span>
+        <span class="pager-title">{{ neighbors.next.title }}</span>
+      </RouterLink>
+    </nav>
+
     <CommentSection :slug="currentArticle.slug" />
     <!-- ★ 只有作者能看见操作按钮 -->
     <div class="actions" v-if="isAuthor">
@@ -165,6 +233,7 @@ watch(
     </div>
 
     <RouterLink class="back" to="/">← 返回首页</RouterLink>
+    </div>
   </article>
 
   <!-- 兜底：既没在加载、也没出错，但也没有文章（理论上不会发生） -->
@@ -209,8 +278,7 @@ watch(
 /* 保留正文里的换行 */
 .body {
   font-size: 15px;
-  line-height: 1.8;
-  white-space: pre-wrap;
+  line-height: 1.85;
   color: #1f2328;
 }
 
@@ -264,4 +332,133 @@ watch(
 .btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
 .action-error { font-size: 13px; color: #e0245e; margin: 0; }
+
+.body :deep(h2) {
+  margin: 32px 0 12px;
+  padding-bottom: 6px;
+  font-size: 21px;
+  line-height: 1.4;
+  border-bottom: 1px solid #eef0f2;
+  scroll-margin-top: 80px;
+}
+.body :deep(h3) {
+  margin: 24px 0 10px;
+  font-size: 17px;
+  scroll-margin-top: 80px;
+}
+.body :deep(h4) { margin: 20px 0 8px; font-size: 15px; }
+.body :deep(p) { margin: 12px 0; }
+.body :deep(ul), .body :deep(ol) { margin: 12px 0; padding-left: 24px; }
+.body :deep(li) { margin: 4px 0; }
+.body :deep(a) { color: #3b82f6; text-decoration: none; }
+.body :deep(a:hover) { text-decoration: underline; }
+.body :deep(code) {
+  padding: 1px 5px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 13px;
+  background: #f3f4f6;
+  border-radius: 4px;
+}
+.body :deep(pre) {
+  margin: 14px 0;
+  padding: 12px 14px;
+  background: #f6f8fa;
+  border: 1px solid #e5e9f0;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+.body :deep(pre code) {
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  background: none;
+}
+.body :deep(blockquote) {
+  margin: 14px 0;
+  padding: 2px 0 2px 14px;
+  color: #4b5563;
+  background: #fafbfc;
+  border-left: 3px solid #d0d7de;
+}
+.body :deep(table) {
+  display: block;
+  width: 100%;
+  margin: 14px 0;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.body :deep(th), .body :deep(td) {
+  padding: 6px 10px;
+  border: 1px solid #e5e9f0;
+  text-align: left;
+}
+.body :deep(th) { background: #f6f8fa; font-weight: 600; }
+.body :deep(hr) { margin: 28px 0; border: none; border-top: 1px solid #eef0f2; }
+.body :deep(img) { max-width: 100%; }
+
+/* ===== 阅读页两栏（目录 + 正文）===== */
+.detail {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.toc-aside { display: none; }
+.content { min-width: 0; }
+
+@media (min-width: 1100px) {
+  .detail {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 36px;
+    align-items: start;
+  }
+  .toc-aside {
+    display: block;
+    position: sticky;
+    top: 16px;
+  }
+}
+
+/* ===== 面包屑 ===== */
+.crumb {
+  display: inline-block;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: #6b7280;
+  text-decoration: none;
+}
+.crumb:hover { color: #3b82f6; }
+
+/* ===== 上一课 / 下一课 ===== */
+.pager {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin: 20px 0 8px;
+}
+@media (min-width: 640px) {
+  .pager { grid-template-columns: 1fr 1fr; }
+}
+.pager-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid #d0d7de;
+  border-radius: 10px;
+  text-decoration: none;
+}
+.pager-item:hover { border-color: #3b82f6; background: #f8faff; }
+.pager-item.next {
+  grid-column: 2;
+  text-align: right;
+}
+.pager-label { font-size: 12px; color: #9ca3af; }
+.pager-title {
+  font-size: 13px;
+  color: #1f2328;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 </style>
