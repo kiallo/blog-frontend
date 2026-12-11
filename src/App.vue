@@ -116,6 +116,9 @@ onMounted(() => {
   margin: 0 auto;
   padding: 0 16px 48px;
 }
+.main:has(.detail) {
+  max-width: 1120px;
+}
 
 /* ★ 手机：品牌名小一号，链接间距收紧，靠换行而不是挤压来容纳 */
 @media (max-width: 480px) {

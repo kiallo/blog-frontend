@@ -115,6 +115,11 @@ watch(currentArticle, async (article) => {
 
   <!-- 加载成功 -->
   <article class="detail" v-else-if="currentArticle">
+    <aside class="toc-aside" v-if="toc.length">
+      <ArticleToc :items="toc" />
+    </aside>
+
+    <div class="content">
     <div class="meta">
       <img
         class="avatar"
@@ -181,6 +186,7 @@ watch(currentArticle, async (article) => {
     </div>
 
     <RouterLink class="back" to="/">← 返回首页</RouterLink>
+    </div>
   </article>
 
   <!-- 兜底：既没在加载、也没出错，但也没有文章（理论上不会发生） -->
@@ -343,4 +349,26 @@ watch(currentArticle, async (article) => {
 .body :deep(th) { background: #f6f8fa; font-weight: 600; }
 .body :deep(hr) { margin: 28px 0; border: none; border-top: 1px solid #eef0f2; }
 .body :deep(img) { max-width: 100%; }
+
+/* ===== 阅读页两栏（目录 + 正文）===== */
+.detail {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.toc-aside { display: none; }
+.content { min-width: 0; }
+
+@media (min-width: 1100px) {
+  .detail {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 36px;
+    align-items: start;
+  }
+  .toc-aside {
+    display: block;
+    position: sticky;
+    top: 16px;
+  }
+}
 </style>
