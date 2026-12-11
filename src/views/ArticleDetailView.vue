@@ -3,11 +3,12 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 
-import CommentSection from '@/components/CommentSection.vue'
 import ArticleToc from '@/components/ArticleToc.vue'
+import CommentSection from '@/components/CommentSection.vue'
+import { fetchNeighbors } from '@/api/articles'
 import { decorateHeadings, renderMarkdown } from '@/utils/markdown'
 import { useArticleStore } from '@/stores/article'
-import { useUserStore } from '@/stores/user'                
+import { useUserStore } from '@/stores/user'
 const props = defineProps({
   slug: { type: String, required: true },
 })
@@ -99,6 +100,24 @@ watch(currentArticle, async (article) => {
   await nextTick()
   toc.value = article ? decorateHeadings(bodyEl.value).filter((h) => h.level === 2) : []
 })
+
+// ===== 系列位置（改动 ⑧）=====
+const neighbors = ref(null)
+
+watch(
+  () => props.slug,
+  async (slug) => {
+    neighbors.value = null
+    if (!slug) return
+    try {
+      neighbors.value = await fetchNeighbors(slug)
+    } catch {
+      // 邻居拉不到不影响正文，只是不显示上下课
+      neighbors.value = null
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -120,6 +139,14 @@ watch(currentArticle, async (article) => {
     </aside>
 
     <div class="content">
+    <RouterLink
+      class="crumb"
+      v-if="neighbors && neighbors.collection"
+      :to="`/c/${neighbors.collection.slug}`"
+    >
+      ← {{ neighbors.collection.title }}
+    </RouterLink>
+
     <div class="meta">
       <img
         class="avatar"
@@ -175,6 +202,26 @@ watch(currentArticle, async (article) => {
         ♥ {{ currentArticle.favoritesCount }}
       </button>
     </div>
+
+    <nav class="pager" v-if="neighbors && (neighbors.prev || neighbors.next)">
+      <RouterLink
+        v-if="neighbors.prev"
+        class="pager-item"
+        :to="`/article/${neighbors.prev.slug}`"
+      >
+        <span class="pager-label">← 上一课</span>
+        <span class="pager-title">{{ neighbors.prev.title }}</span>
+      </RouterLink>
+      <RouterLink
+        v-if="neighbors.next"
+        class="pager-item next"
+        :to="`/article/${neighbors.next.slug}`"
+      >
+        <span class="pager-label">下一课 →</span>
+        <span class="pager-title">{{ neighbors.next.title }}</span>
+      </RouterLink>
+    </nav>
+
     <CommentSection :slug="currentArticle.slug" />
     <!-- ★ 只有作者能看见操作按钮 -->
     <div class="actions" v-if="isAuthor">
@@ -370,5 +417,48 @@ watch(currentArticle, async (article) => {
     position: sticky;
     top: 16px;
   }
+}
+
+/* ===== 面包屑 ===== */
+.crumb {
+  display: inline-block;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: #6b7280;
+  text-decoration: none;
+}
+.crumb:hover { color: #3b82f6; }
+
+/* ===== 上一课 / 下一课 ===== */
+.pager {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin: 20px 0 8px;
+}
+@media (min-width: 640px) {
+  .pager { grid-template-columns: 1fr 1fr; }
+}
+.pager-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid #d0d7de;
+  border-radius: 10px;
+  text-decoration: none;
+}
+.pager-item:hover { border-color: #3b82f6; background: #f8faff; }
+.pager-item.next {
+  grid-column: 2;
+  text-align: right;
+}
+.pager-label { font-size: 12px; color: #9ca3af; }
+.pager-title {
+  font-size: 13px;
+  color: #1f2328;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>
