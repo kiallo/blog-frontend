@@ -72,3 +72,28 @@ export function decorateHeadings(root) {
   })
   return items
 }
+
+/**
+ * 按 heading 文本反查正文里的标题元素。
+ *
+ * ★ 为什么不写成属性选择器 `[data-heading="…"]`：heading 里可能有中文括号、引号，
+ *   拼进选择器要自己转义（CSS.escape 只负责标识符，不负责属性值）。
+ *   教案里的标题长这样：「第 1 部分：索引（面试，60% 的题在这里）」。
+ * ★ 三级匹配：全等 → 互相包含 → 认输（返回 null，调用方退到正文顶部）。
+ */
+export function findHeadingElement(root, heading) {
+  const wanted = (heading || '').trim()
+  if (!root || !wanted) return null
+
+  const items = [...root.querySelectorAll('[data-heading]')]
+  const exact = items.find((el) => el.dataset.heading === wanted)
+  if (exact) return exact
+
+  // 分块时标题可能被截断，或两边的空格/换行没对齐
+  return (
+    items.find((el) => {
+      const text = el.dataset.heading
+      return text && (text.includes(wanted) || wanted.includes(text))
+    }) || null
+  )
+}
