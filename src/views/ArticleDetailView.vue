@@ -1,12 +1,13 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 
 import ArticleToc from '@/components/ArticleToc.vue'
+import AskAside from '@/components/AskAside.vue'
 import CommentSection from '@/components/CommentSection.vue'
 import { fetchNeighbors } from '@/api/articles'
-import { decorateHeadings, renderMarkdown } from '@/utils/markdown'
+import { decorateHeadings, findHeadingElement, renderMarkdown } from '@/utils/markdown'
 import { useArticleStore } from '@/stores/article'
 import { useUserStore } from '@/stores/user'
 const props = defineProps({
@@ -99,6 +100,43 @@ const renderedBody = computed(() =>
 watch(currentArticle, async (article) => {
   await nextTick()
   toc.value = article ? decorateHeadings(bodyEl.value).filter((h) => h.level === 2) : []
+})
+
+// ===== 角标跳正文（改动 ④）=====
+const flashed = ref(null)
+let flashTimer = null
+
+/**
+ * 面板点了角标 → 滚到正文对应小节并高亮。
+ *
+ * ★ 不跳新页面：用户刚在面板里读到那句答案，跳到别的页面会丢掉"我在读哪一段"。
+ * ★ 反查靠 02 课留下的 data-heading：块里的 heading 就是 h2 的原文。
+ */
+function jumpToHeading(heading) {
+  const root = bodyEl.value
+  if (!root) return
+
+  const target = findHeadingElement(root, heading)
+  if (!target) {
+    // heading 为空（第一个 ## 之前的那块）或对不上：退回正文顶部，不装作跳到了
+    root.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    return
+  }
+
+  target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+  if (flashTimer) clearTimeout(flashTimer)
+  flashed.value?.classList.remove('flash-heading')
+  target.classList.add('flash-heading')
+  flashed.value = target
+  flashTimer = setTimeout(() => {
+    target.classList.remove('flash-heading')
+    flashed.value = null
+  }, 1600)
+}
+
+onBeforeUnmount(() => {
+  if (flashTimer) clearTimeout(flashTimer)
 })
 
 // ===== 系列位置（改动 ⑧）=====
@@ -234,6 +272,9 @@ watch(
 
     <RouterLink class="back" to="/">← 返回首页</RouterLink>
     </div>
+
+    <!-- 第三栏：这一篇的助手（宽屏常驻，窄屏抽屉） -->
+    <AskAside :slug="currentArticle.slug" @jump="jumpToHeading" />
   </article>
 
   <!-- 兜底：既没在加载、也没出错，但也没有文章（理论上不会发生） -->
@@ -417,6 +458,21 @@ watch(
     position: sticky;
     top: 16px;
   }
+}
+
+/* 宽屏：目录 + 正文 + 问答面板 三栏。容器宽度在 App.vue 里一起放宽到 1440 */
+@media (min-width: 1280px) {
+  .detail {
+    grid-template-columns: 200px minmax(0, 1fr) 340px;
+    gap: 28px;
+  }
+}
+
+/* 角标跳过来时的高亮：像用荧光笔划了一道，1.6 秒自己褪掉 */
+.body :deep(.flash-heading) {
+  background: #fff8c5;
+  box-shadow: 0 0 0 6px #fff8c5;
+  border-radius: 4px;
 }
 
 /* ===== 面包屑 ===== */
