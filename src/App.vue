@@ -120,6 +120,13 @@ onMounted(() => {
   max-width: 1120px;
 }
 
+/* 阅读页要放三栏（目录 + 正文 + 问答面板），1120 装不下 */
+@media (min-width: 1280px) {
+  .main:has(.detail) {
+    max-width: 1440px;
+  }
+}
+
 /* ★ 手机：品牌名小一号，链接间距收紧，靠换行而不是挤压来容纳 */
 @media (max-width: 480px) {
   .nav { padding: 12px 12px 8px; gap: 6px; }
