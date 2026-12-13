@@ -1,7 +1,9 @@
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { askStream } from '@/api/rag'
 import { pickCited, segments } from '@/utils/citation'
+import { lessonLabel } from '@/utils/lesson'
 
 // ★ 面板是「这一篇的助手」，不是「AI 助手」：slug 会当 scope 发给后端，
 //   检索只在《这一篇》的块里做（03 课的 scope）。所以这个 prop 不是可选的。
@@ -26,6 +28,14 @@ let controller = null
 
 const canSend = computed(() => input.value.trim().length > 0 && !busy.value)
 
+/**
+ * 把后端的 snake_case 课号转成「第 27 课」。
+ * ★ 为什么不直接在模板里调 lessonLabel：两个参数拼起来太长，模板行会超 100 列。
+ */
+function escapeLabel(escape) {
+  return lessonLabel({ lessonNo: escape.lesson_no, lessonSub: escape.lesson_sub })
+}
+
 /** 拼 history。★ 后端约定 history 不含本次问题，所以要在 push 本轮之前调用。 */
 function buildHistory() {
   return messages.value
@@ -49,6 +59,8 @@ async function send(text) {
     sources: [],
     sourcesLabel: '这一篇里的相关段落',
     refused: false,
+    reason: '',
+    escape: null,
     streaming: true,
     error: '',
     flash: 0,
@@ -67,6 +79,9 @@ async function send(text) {
       onCitations: (data) => {
         reply.sources = Array.isArray(data?.sources) ? data.sources : []
         reply.refused = Boolean(data?.refused)
+        // 后端给了 reason 就以后端的文案为准：escape / no_index / no_hit 三种
+        reply.reason = typeof data?.reason === 'string' ? data.reason : ''
+        reply.escape = data?.escape ?? null
       },
       onDelta: (chunk) => {
         reply.text += chunk
@@ -188,7 +203,13 @@ watch(
             </template>
           </p>
 
-          <p v-if="m.refused" class="refused">这一篇里没有相关内容</p>
+          <!-- ★ reason 是后端给的三种"没有"：正文已经说明白了，这里只补一个入口 -->
+          <RouterLink v-if="m.escape" class="escape" :to="`/article/${m.escape.slug}`">
+            去 {{ escapeLabel(m.escape) }} 看「{{ m.escape.heading || '开头那段' }}」→
+          </RouterLink>
+
+          <!-- 模型自己说"没有"时才用这句（后端分支都会带 reason） -->
+          <p v-if="m.refused && !m.reason" class="refused">这一篇里没有相关内容</p>
           <p v-if="m.error" class="error">{{ m.error }}</p>
 
           <div v-if="m.sources.length" class="sources">
@@ -290,6 +311,21 @@ watch(
 }
 .cite:hover {
   background: #eff6ff;
+}
+.escape {
+  display: inline-block;
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  color: #1f3a5f;
+  background: #f7f9fc;
+  border: 1px solid #cfe0f5;
+  border-radius: 8px;
+  text-decoration: none;
+}
+.escape:hover {
+  border-color: #3b82f6;
+  color: #3b82f6;
 }
 .refused {
   margin: 8px 0 0;
