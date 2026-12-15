@@ -10,6 +10,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import { fetchCollections } from '@/api/collections'
 import { useArticleStore } from '@/stores/article'
 import { useUserStore } from '@/stores/user'
+import { useProgressStore } from '@/stores/progress'
 
 const articleStore = useArticleStore()
 const series = ref([])
@@ -48,6 +49,19 @@ const isFeed = computed({
 // ★ 需要 userStore 来判断"能不能显示关注 tab"
 const userStore = useUserStore()
 
+// 四张卡片上的"已读 n"：{ 系列 slug: read }
+const progress = useProgressStore()
+const readMap = computed(() => {
+  const map = {}
+  for (const c of progress.collections) map[c.slug] = c.read
+  return map
+})
+
+// 拼在"篇"后面，模板行才不会超 100 列
+function seriesMeta(s) {
+  return readMap.value[s.slug] ? ` · 已读 ${readMap.value[s.slug]}` : ''
+}
+
 onMounted(async () => {
   // ⚠️ 如果本地残留着 feedOnly = true 但已经登出了，
   //    这里要纠正过来 —— 否则 /api/articles/feed 会 401 把用户弹到登录页
@@ -78,7 +92,7 @@ onMounted(async () => {
         class="series-card"
       >
         <span class="series-title">{{ s.title }}</span>
-        <span class="series-meta">{{ s.lessonCount }} 篇</span>
+        <span class="series-meta">{{ s.lessonCount }} 篇{{ seriesMeta(s) }}</span>
       </RouterLink>
     </section>
     <nav class="tabs" v-if="userStore.isLoggedIn">

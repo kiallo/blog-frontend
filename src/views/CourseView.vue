@@ -1,11 +1,30 @@
 <script setup>
 import { lessonLabel } from '@/utils/lesson'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
+import { useProgressStore } from '@/stores/progress'
+import { useUserStore } from '@/stores/user'
 
 import { fetchCollection } from '@/api/collections'
 
 const route = useRoute()
+
+const progress = useProgressStore()
+const user = useUserStore()
+
+// 这个系列已读几篇。数字是后端 group by 算的，前端不维护第二套计数
+const readCount = computed(() => progress.readOf(route.params.slug))
+
+// 拼成一句话放 script 里，模板行就不会超 100 列
+const progressText = computed(() => {
+  if (!collection.value || !user.isLoggedIn) return ''
+  return `· 已读 ${readCount.value} / ${collection.value.lessonCount}`
+})
+
+// 已读的课行首加勾，未读不加
+function lessonText(item) {
+  return (progress.isRead(item.slug) ? '✓ ' : '') + lessonLabel(item)
+}
 
 const collection = ref(null)
 const lessons = ref([])
@@ -39,13 +58,16 @@ onMounted(() => load(route.params.slug))
       <header class="head">
         <h1>{{ collection.title }}</h1>
         <p class="intro">{{ collection.intro }}</p>
-        <p class="count">共 {{ collection.lessonCount }} 篇</p>
+        <p class="count">
+          共 {{ collection.lessonCount }} 篇
+          <span v-if="progressText">{{ progressText }}</span>
+        </p>
       </header>
 
       <ol class="lessons">
         <li v-for="item in lessons" :key="item.slug" class="lesson">
           <RouterLink :to="`/article/${item.slug}`" class="row">
-            <span class="no">{{ lessonLabel(item) }}</span>
+            <span class="no">{{ lessonText(item) }}</span>
             <span class="ttl">{{ item.title }}</span>
           </RouterLink>
           <p class="desc">{{ item.description }}</p>
