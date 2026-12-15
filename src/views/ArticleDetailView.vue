@@ -9,6 +9,7 @@ import CommentSection from '@/components/CommentSection.vue'
 import { fetchNeighbors } from '@/api/articles'
 import { decorateHeadings, findHeadingElement, renderMarkdown } from '@/utils/markdown'
 import { useArticleStore } from '@/stores/article'
+import { useProgressStore } from '@/stores/progress'
 import { useUserStore } from '@/stores/user'
 const props = defineProps({
   slug: { type: String, required: true },
@@ -139,6 +140,21 @@ onBeforeUnmount(() => {
   if (flashTimer) clearTimeout(flashTimer)
 })
 
+// ===== 学习进度（第 06 课）=====
+const progress = useProgressStore()
+
+/**
+ * 目录说"现在读到第几节" → 记进进度。
+ *
+ * ★ 只传 heading 原文：它和 02 写的 data-heading 是同一个字符串，
+ *   以后要做"继续阅读，跳到上次那节"直接能反查（04 的 findHeadingElement）。
+ * ★ 防抖在 store 里做，这里不管——组件只管"发生了什么"。
+ */
+function onSectionChange(item) {
+  if (!currentArticle.value) return
+  progress.mark(currentArticle.value.slug, item.text)
+}
+
 // ===== 系列位置（改动 ⑧）=====
 const neighbors = ref(null)
 
@@ -173,7 +189,7 @@ watch(
   <!-- 加载成功 -->
   <article class="detail" v-else-if="currentArticle">
     <aside class="toc-aside" v-if="toc.length">
-      <ArticleToc :items="toc" />
+      <ArticleToc :items="toc" @change="onSectionChange" />
     </aside>
 
     <div class="content">

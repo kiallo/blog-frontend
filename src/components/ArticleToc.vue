@@ -5,6 +5,8 @@ const props = defineProps({
   items: { type: Array, default: () => [] },
 })
 
+// 当前节变了就通知父组件：第 06 课的学习进度靠这个信号上报
+const emit = defineEmits(['change'])
 const activeId = ref('')
 const visible = new Set()
 let observer = null
@@ -21,7 +23,11 @@ function handle(entries) {
   }
   // 同时有多条命中时，取文档顺序里最靠前的那条
   const first = props.items.find((item) => visible.has(item.id))
-  if (first) activeId.value = first.id
+  // 只在真的换了一节时才 emit，否则滚动一次会触发好几次
+  if (first && first.id !== activeId.value) {
+    activeId.value = first.id
+    emit('change', first)
+  }
 }
 
 function connect() {
