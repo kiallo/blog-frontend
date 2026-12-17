@@ -28,11 +28,12 @@ const routes = [
   },
   { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue') },
   {
-    // ★ 问答框：不需要登录（后端 /api/rag/* 也是公开接口），
-    //   所以没有 meta.requiresAuth
+    // ★ 问答框：第 08 课起要登录（后端 /api/rag/* 也要求 Token），
+    //   匿名访问会被守卫带去登录页，登录后跳回来
     path: '/ask',
     name: 'ask',
     component: () => import('@/views/AskView.vue'),
+    meta: { requiresAuth: true },
   },
   {
     // ★ :slug? 后面的问号表示「可选参数」

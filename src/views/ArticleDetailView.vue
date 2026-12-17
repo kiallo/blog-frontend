@@ -187,7 +187,11 @@ watch(
   </div>
 
   <!-- 加载成功 -->
-  <article class="detail" v-else-if="currentArticle">
+  <article
+    class="detail"
+    :class="{ 'with-aside': userStore.isLoggedIn }"
+    v-else-if="currentArticle"
+  >
     <aside class="toc-aside" v-if="toc.length">
       <ArticleToc :items="toc" @change="onSectionChange" />
     </aside>
@@ -289,8 +293,8 @@ watch(
     <RouterLink class="back" to="/">← 返回首页</RouterLink>
     </div>
 
-    <!-- 第三栏：这一篇的助手（宽屏常驻，窄屏抽屉） -->
-    <AskAside :slug="currentArticle.slug" @jump="jumpToHeading" />
+    <!-- 第三栏：这一篇的助手（宽屏常驻，窄屏抽屉）；第 08 课起匿名只读看不到 -->
+    <AskAside v-if="userStore.isLoggedIn" :slug="currentArticle.slug" @jump="jumpToHeading" />
   </article>
 
   <!-- 兜底：既没在加载、也没出错，但也没有文章（理论上不会发生） -->
@@ -476,9 +480,9 @@ watch(
   }
 }
 
-/* 宽屏：目录 + 正文 + 问答面板 三栏。容器宽度在 App.vue 里一起放宽到 1440 */
+/* 宽屏：目录 + 正文 + 问答面板 三栏（只有登录后才有面板；匿名只读是两栏） */
 @media (min-width: 1280px) {
-  .detail {
+  .detail.with-aside {
     grid-template-columns: 200px minmax(0, 1fr) 340px;
     gap: 28px;
   }

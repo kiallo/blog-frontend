@@ -15,6 +15,7 @@
 //     event: done       data: {refused: false}
 //     event: error      data: {message: "..."}
 //   顺序固定：citations → delta × n → done（出错时是 error 提前收尾）。
+import { getToken } from '@/api/session'
 
 const ENDPOINT = '/api/rag/answer/stream'
 
@@ -35,13 +36,19 @@ export async function askStream(payload, handlers = {}) {
 
   let response
   try {
+    const token = getToken()
+    const headers = {
+      'Content-Type': 'application/json',
+      // 明确告诉代理"我要流"，有些中间层看到 Accept 才不做缓冲
+      Accept: 'text/event-stream',
+    }
+    // ★ 第 08 课：RAG 是登录才能用的能力。SSE 走原生 fetch，不经过 axios 拦截器，
+    //   所以 Token 要自己带上
+    if (token) headers.Authorization = `Token ${token}`
+
     response = await fetch(ENDPOINT, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        // 明确告诉代理"我要流"，有些中间层看到 Accept 才不做缓冲
-        Accept: 'text/event-stream',
-      },
+      headers,
       body: JSON.stringify(payload),
       signal,
     })
@@ -56,9 +63,11 @@ export async function askStream(payload, handlers = {}) {
     // ★ 503 不是"服务挂了"，是后端启动时没读到 LLM_API_KEY
     //   （app/services/rag/answer.py 的 build_answer_service 返回 None）
     const hint =
-      response.status === 503
-        ? '后端没有配置 LLM_API_KEY，问答功能未启用'
-        : `请求失败（HTTP ${response.status}）`
+      response.status === 401
+        ? '请先登录后再提问'
+        : response.status === 503
+          ? '后端没有配置 LLM_API_KEY，问答功能未启用'
+          : `请求失败（HTTP ${response.status}）`
     onError?.(hint)
     return
   }

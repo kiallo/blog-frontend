@@ -19,8 +19,11 @@ onMounted(() => {
       <RouterLink to="/" class="brand">📝 我的博客</RouterLink>
 
       <nav class="links">
-        <RouterLink to="/ask">问知识库</RouterLink>
-        <RouterLink to="/editor">写文章</RouterLink>
+        <!-- 第 08 课：公网只读站——问答和写文章都是登录后才能用的能力 -->
+        <template v-if="userStore.isLoggedIn">
+          <RouterLink to="/ask">问知识库</RouterLink>
+          <RouterLink to="/editor">写文章</RouterLink>
+        </template>
 
         <!-- ★ 已登录：头像 + 用户名（点进去是自己的主页）+ 登出 -->
         <template v-if="userStore.isLoggedIn">
@@ -120,9 +123,9 @@ onMounted(() => {
   max-width: 1120px;
 }
 
-/* 阅读页要放三栏（目录 + 正文 + 问答面板），1120 装不下 */
+/* 阅读页要放三栏（目录 + 正文 + 问答面板），1120 装不下；匿名只读没有面板，保持 1120 */
 @media (min-width: 1280px) {
-  .main:has(.detail) {
+  .main:has(.detail.with-aside) {
     max-width: 1440px;
   }
 }
